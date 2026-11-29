@@ -1,84 +1,45 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { setImmediate as nextTick } from "node:timers/promises";
 import { createKaiwaPlayback } from "./kaiwaPlayback.js";
 import { loadSpeakers, resolveVoicevoxUrl, synthesize } from "./voicevox.js";
+import { normalizeJapaneseTtsConfig, selectPlaybackVoice } from "../../tts/JapaneseTtsContext.js";
+import { isJapaneseVoice } from "../../utils/speak.js";
 
-const item = {
-  id: "question", jp: "Japanese text", audioUrl: "/unverified.wav", voice: { id: 42, speed: 1.15 },
-};
-
-test("stopping VOICEVOX aborts synthesis and ignores audio from the old question", async () => {
-  let finish;
-  let signal;
-  const audio = [];
-  const player = createKaiwaPlayback(() => {}, {
-    generate(text, id, speed, requestSignal) {
-      assert.deepEqual([text, id, speed], [item.jp, 42, 1.15]);
-      signal = requestSignal;
-      return new Promise((resolve) => { finish = resolve; });
-    },
-    makeAudio(url) { audio.push(url); },
-  });
-
-  player.play([item]);
-  player.stop();
-  assert.equal(signal.aborted, true);
-  finish(new Blob(["old audio"]));
-  await nextTick();
-  assert.deepEqual(audio, []);
+test("global playback restores browser voices, ignores old engine IDs and snapshots speed", () => {
+  const first = { key: "webspeech:first", uri: "first", isDefault: true };
+  const second = { key: "webspeech:second", uri: "second" };
+  const voices = [first, second];
+  const config = normalizeJapaneseTtsConfig({ voiceKey: second.key, speed: 1.25, mode: "random" });
+  const choice = selectPlaybackVoice(config, voices, 0.1);
+  config.speed = 0.75;
+  assert.deepEqual(choice, { ...first, speed: 1.25 });
+  assert.deepEqual(selectPlaybackVoice(config, voices, 0.9), { ...second, speed: 0.75 });
+  assert.deepEqual(selectPlaybackVoice(config, voices), { ...second, speed: 0.75 });
+  assert.equal(selectPlaybackVoice(config, [], 0.1), null);
+  const retired = normalizeJapaneseTtsConfig({ voiceKey: "aivis:42", speed: 0.75 });
+  assert.equal(retired.voiceKey, null);
+  assert.deepEqual(selectPlaybackVoice(retired, voices), { ...first, speed: 0.75 });
+  assert.deepEqual(["ja", "ja-JP", "en-US"].filter((lang) => isJapaneseVoice({ lang })), ["ja", "ja-JP"]);
 });
 
-test("VOICEVOX waits for actual playback and retains prepared audio after autoplay is blocked", async () => {
-  const statuses = [];
-  let generationCount = 0;
-  let playCount = 0;
-  let paused = false;
-  const media = {
-    play() {
-      if (++playCount === 1) return Promise.reject(new DOMException("Blocked", "NotAllowedError"));
-      this.onplaying();
-      return Promise.resolve();
-    },
-    pause() { paused = true; },
-    removeAttribute() {},
-    load() {},
-  };
-  const player = createKaiwaPlayback(({ status }) => statuses.push(status), {
-    generate() {
-      generationCount++;
-      return Promise.resolve(new Blob(["voice"]));
-    },
-    makeAudio(url) {
-      assert.match(url, /^blob:/);
-      return media;
-    },
+test("dialogue plays each recording in order and cancels another player's browser speech", () => {
+  const voice = { voiceURI: "test", lang: "ja" };
+  let cancelled = false;
+  const speech = createKaiwaPlayback(() => {}, {
+    synth: { getVoices: () => [voice], cancel() { cancelled = true; } },
+    speak() { return {}; },
   });
-
-  player.play([item]);
-  await nextTick();
-  assert.deepEqual(statuses, ["loading", "blocked"]);
-  player.play([item]);
-  assert.deepEqual(statuses, ["loading", "blocked", "playing"]);
-  assert.equal(generationCount, 1);
-  player.stop();
-  assert.equal(paused, true);
-  assert.equal(media.onplaying, null);
-});
-
-test("a failed synthesis reports an error without using the clip or Web Speech", async () => {
-  const states = [];
-  const player = createKaiwaPlayback((state) => states.push(state), {
-    generate: () => Promise.reject(new Error("offline")),
-    makeAudio: () => assert.fail("unverified clip used"),
-    speak: () => assert.fail("Web Speech used"),
-    synth: { getVoices: () => [{ lang: "ja-JP" }] },
+  const played = [];
+  const media = { play() {}, pause() {}, removeAttribute() {}, load() {} };
+  const dialogue = createKaiwaPlayback(() => {}, {
+    makeAudio(url) { played.push(url); return media; },
   });
-
-  player.play([item]);
-  await nextTick();
-  assert.equal(states.at(-1).error, true);
-  assert.equal(states.at(-1).status, "idle");
+  speech.play([{ id: "global", jp: "text", voice: { engine: "webspeech", uri: "test", speed: 1 } }]);
+  dialogue.play([{ id: 1, audioUrl: "/speaker-a.wav" }, { id: 2, audioUrl: "/speaker-b.wav" }]);
+  assert.equal(cancelled, true);
+  media.onended();
+  assert.deepEqual(played, ["/speaker-a.wav", "/speaker-b.wav"]);
+  dialogue.stop();
 });
 
 test("VOICEVOX cache separates text, style ID and synthesis speed", async (context) => {
@@ -112,15 +73,14 @@ test("Web Speech uses the selected Japanese voice and stops the utterance on nav
   const utterance = {};
   const player = createKaiwaPlayback((state) => states.push(state), {
     synth: { getVoices: () => voices, cancel: () => { stopped = true; } },
-    generate: () => assert.fail("system voice requested VOICEVOX"),
     makeAudio: () => assert.fail("system voice requested a clip"),
     speak(text, speed, voice, callbacks) {
-      assert.deepEqual([text, speed, voice], [item.jp, 0.85, voices[2]]);
+      assert.deepEqual([text, speed, voice], ["Japanese text", 0.85, voices[2]]);
       events = callbacks;
       return utterance;
     },
   });
-  player.play([{ ...item, voice: { engine: "webspeech", uri: "ja-selected", speed: 0.85 } }]);
+  player.play([{ id: "question", jp: "Japanese text", voice: { engine: "webspeech", uri: "ja-selected", speed: 0.85 } }]);
   assert.equal(states.at(-1).status, "loading");
   events.onStart();
   assert.equal(states.at(-1).status, "playing");
@@ -135,17 +95,24 @@ test("Web Speech with a missing Japanese voice does not read with a substitute",
   const player = createKaiwaPlayback((state) => states.push(state), {
     synth: { getVoices: () => [{ lang: "en-US", voiceURI: "en" }] },
     speak: () => assert.fail("unexpected voice"),
-    generate: () => assert.fail("unexpected engine"),
   });
-  player.play([{ ...item, voice: { engine: "webspeech", uri: "ja-selected", speed: 1 } }]);
+  player.play([{ id: "question", jp: "Japanese text", voice: { engine: "webspeech", uri: "ja-selected", speed: 1 } }]);
   assert.equal(states.at(-1).error, true);
 });
 
-test("only local Vite dev uses the loopback default and LAN requires an explicit URL", () => {
-  assert.equal(resolveVoicevoxUrl("", { hostname: "localhost" }, true), "http://127.0.0.1:50021");
-  assert.equal(resolveVoicevoxUrl("", { hostname: "192.168.1.12" }, true), "");
-  assert.equal(resolveVoicevoxUrl("", { hostname: "localhost" }, false), "");
-  assert.equal(resolveVoicevoxUrl(" https://voice.example.com/ ", { hostname: "app.vercel.app" }, false),
+test("VOICEVOX defaults to loopback on local HTTP and requires a reachable endpoint elsewhere", () => {
+  const local = { hostname: "localhost", protocol: "http:" };
+  const production = { hostname: "app.vercel.app", protocol: "https:" };
+  assert.equal(resolveVoicevoxUrl("", local), "http://127.0.0.1:50021");
+  assert.equal(resolveVoicevoxUrl("http://127.0.0.1:50021", local), "http://127.0.0.1:50021");
+  assert.equal(resolveVoicevoxUrl("http://127.0.0.1:50021", production), "");
+  assert.equal(resolveVoicevoxUrl("http://voice.example.com", production), "");
+  assert.equal(resolveVoicevoxUrl("", production), "");
+  const lan = { hostname: "192.168.1.10", protocol: "http:" };
+  assert.equal(resolveVoicevoxUrl("", lan), "");
+  assert.equal(resolveVoicevoxUrl("http://127.0.0.1:50021", lan), "");
+  assert.equal(resolveVoicevoxUrl("http://192.168.1.10:50021", lan), "http://192.168.1.10:50021");
+  assert.equal(resolveVoicevoxUrl(" https://voice.example.com/ ", production),
     "https://voice.example.com");
 });
 

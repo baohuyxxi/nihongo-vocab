@@ -1,4 +1,5 @@
 import { Volume2 } from "lucide-react";
+import { useRef } from "react";
 import VietnameseTextAutoFit from "../VietnameseTextAutoFit";
 import FlashcardJapaneseText from "./FlashcardJapaneseText";
 import KanjiText from "./KanjiText";
@@ -7,8 +8,17 @@ export default function FlashcardFront({
   text, isJP, isKanji, isImage, onSpeak, kanji, hiragana, showFurigana = true,
   hidden = false, listening = false,
 }) {
+  const speakerPulse = useRef(null);
+
   function speak(event) {
     event.stopPropagation();
+    speakerPulse.current?.cancel();
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      speakerPulse.current = event.currentTarget.animate?.(
+        [{ transform: "scale(1)" }, { transform: "scale(1.12)" }, { transform: "scale(1)" }],
+        { duration: 280, easing: "ease-in-out" },
+      );
+    }
     onSpeak?.();
   }
 
@@ -17,7 +27,7 @@ export default function FlashcardFront({
       {listening ? (
         <div className="relative grid justify-items-center">
           <button type="button" onClick={speak} disabled={!onSpeak} aria-label="Nghe phát âm từ hiện tại"
-            className="flashcard-control grid size-[104px] place-items-center rounded-full border border-slate-200 bg-white shadow-sm transition hover:bg-sky-50 active:scale-95">
+            className="flashcard-control flashcard-speaker grid size-[104px] place-items-center rounded-full border shadow-sm">
             <Volume2 size={48} aria-hidden="true" />
           </button>
           <span className="theme-muted absolute left-1/2 top-full mt-2 -translate-x-1/2 whitespace-nowrap text-sm">Nhấn để nghe lại</span>
@@ -32,7 +42,7 @@ export default function FlashcardFront({
         <>
           <FlashcardJapaneseText text={kanji || text} hiragana={hiragana} showFurigana={showFurigana} />
           {onSpeak && <button type="button" onClick={speak} aria-label="Phát âm tiếng Nhật"
-            className="flashcard-control absolute right-3 top-3 grid size-11 place-items-center rounded-full border border-slate-100 bg-white shadow-sm transition hover:bg-sky-50 active:scale-95 sm:right-5 sm:top-5">
+            className="flashcard-control flashcard-speaker absolute right-3 top-3 grid size-11 place-items-center rounded-full border shadow-sm sm:right-5 sm:top-5">
             <Volume2 size={23} aria-hidden="true" />
           </button>}
         </>

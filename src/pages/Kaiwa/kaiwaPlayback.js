@@ -1,13 +1,12 @@
-import { synthesize } from "./voicevox.js";
-import { speakJP } from "../../utils/speak.js";
+import { isJapaneseVoice, speakJP } from "../../utils/speak.js";
 
 export const idlePlayback = { status: "idle", activeId: null, error: false };
+let stopActivePlayback;
 
 export function createKaiwaPlayback(publish, {
   makeAudio = (url) => new Audio(url),
   synth = globalThis.speechSynthesis,
   speak = speakJP,
-  generate = synthesize,
 } = {}) {
   let queue = [];
   let index = 0;
@@ -20,18 +19,15 @@ export function createKaiwaPlayback(publish, {
   function release() {
     const previous = sound;
     sound = null;
-    previous?.controller?.abort();
     clearTimeout(previous?.timeout);
     if (previous?.media) {
       previous.media.onended = null;
       previous.media.onerror = null;
       previous.media.onplaying = null;
-      previous.media.onwaiting = null;
       previous.media.pause();
       previous.media.removeAttribute("src");
       previous.media.load();
     }
-    if (previous?.url) URL.revokeObjectURL(previous.url);
     if (previous?.utterance) {
       previous.utterance.onstart = null;
       previous.utterance.onend = null;
@@ -42,6 +38,7 @@ export function createKaiwaPlayback(publish, {
   }
 
   function stop(notify = true) {
+    if (stopActivePlayback === stop) stopActivePlayback = undefined;
     release();
     queue = [];
     paused = false;
@@ -68,7 +65,7 @@ export function createKaiwaPlayback(publish, {
     };
     const fail = (message) => {
       if (sound !== current) return;
-      if (!item.voice && current.media && item.jp && synth) {
+      if (!item.voice && current.media && useClip && item.audioUrl && item.jp) {
         if (paused) nextOnResume = () => playCurrent(false);
         else playCurrent(false);
         return;
@@ -88,44 +85,14 @@ export function createKaiwaPlayback(publish, {
           publish({ status: "playing", activeId: item.id, error: false, voiceLabel: item.voice?.label });
         }
       };
-      media.onwaiting = () => {
-        if (sound === current && !paused && item.voice) {
-          publish({ status: "loading", activeId: item.id, error: false });
-        }
-      };
-      current.playMedia = () => {
-        current.blocked = false;
-        media.play()?.catch((error) => {
-          if (sound !== current || paused) return;
-          if (item.voice && error?.name === "NotAllowedError") {
-            current.blocked = true;
-            publish({ status: "blocked", activeId: item.id, error: false });
-          } else {
-            fail();
-          }
-        });
-      };
-      current.playMedia();
+      media.play()?.catch(() => {
+        if (!paused) fail();
+      });
     }
 
-    async function playVoice() {
-      const controller = new AbortController();
-      current.controller = controller;
-      publish({ status: "loading", activeId: item.id, error: false });
-      try {
-        const blob = await generate(item.jp, item.voice.id, item.voice.speed, controller.signal);
-        if (sound !== current) return;
-        if (controller.signal.aborted) return;
-        current.url = URL.createObjectURL(blob);
-        playMedia(current.url, 1);
-      } catch (error) {
-        fail(error.message);
-      }
-    }
-
-    function playSystemVoice() {
-      const voice = synth?.getVoices().find(({ voiceURI, lang }) =>
-        voiceURI === item.voice.uri && /^ja(?:[-_]|$)/i.test(lang));
+    function playSystemVoice(choice) {
+      const voice = synth?.getVoices().find((candidate) =>
+        candidate.voiceURI === choice.uri && isJapaneseVoice(candidate));
       if (!voice) return fail("Giọng tiếng Nhật đã chọn không còn khả dụng.");
       publish({ status: "loading", activeId: item.id, error: false });
       current.timeout = setTimeout(() => fail("Giọng hệ thống chưa bắt đầu đọc. Hãy nhấn phát để thử lại."), 10000);
@@ -133,7 +100,7 @@ export function createKaiwaPlayback(publish, {
         onStart() {
           if (sound !== current) return;
           clearTimeout(current.timeout);
-          publish({ status: "playing", activeId: item.id, error: false, voiceLabel: item.voice?.label });
+          publish({ status: "playing", activeId: item.id, error: false, voiceLabel: choice.label });
         },
         onEnd: advance,
         onError(event) {
@@ -150,13 +117,11 @@ export function createKaiwaPlayback(publish, {
 
     try {
       if (item.voice?.engine === "webspeech") {
-        playSystemVoice();
-      } else if (item.voice) {
-        void playVoice();
+        playSystemVoice(item.voice);
       } else if (useClip && item.audioUrl) {
         playMedia(item.audioUrl, rate);
       } else if (item.jp && synth) {
-        const voice = synth.getVoices().find((candidate) => /^ja(?:[-_]|$)/i.test(candidate.lang));
+        const voice = synth.getVoices().find(isJapaneseVoice);
         current.utterance = speak(item.jp, rate, voice, { onEnd: advance, onError: fail });
         if (!current.utterance) fail();
       } else {
@@ -169,14 +134,9 @@ export function createKaiwaPlayback(publish, {
 
   return {
     play(items, loop = false) {
-      const [next] = items;
-      const previous = queue[index];
-      if (sound?.blocked && next && next.id === previous.id && next.jp === previous.jp &&
-          next.voice?.id === previous.voice.id && next.voice?.speed === previous.voice.speed) {
-        sound.playMedia();
-        return;
-      }
       stop(false);
+      stopActivePlayback?.();
+      stopActivePlayback = stop;
       queue = items;
       index = 0;
       repeat = loop;

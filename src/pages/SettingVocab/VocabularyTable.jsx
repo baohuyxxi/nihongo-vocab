@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import {
@@ -11,9 +11,10 @@ import {
 } from "../../services/vocab.service";
 
 import VocabTable from "../../components/vocab-table/VocabTable";
-import { ChevronLeft, ChevronRight, Save } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, Save } from "lucide-react";
 import { TOPICS } from "../../constants/topics";
 import { N3_TOPICS } from "../../constants/n3Units";
+import "./VocabularyTable.css";
 
 export default function VocabularyTable() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -27,6 +28,7 @@ export default function VocabularyTable() {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
 
   const currentUnit = N3_TOPICS.find(
     (item) => item.unit === unit,
@@ -36,7 +38,7 @@ export default function VocabularyTable() {
      LOAD DATA
   ========================= */
 
-  const fetchVocabs = async () => {
+  const fetchVocabs = useCallback(() => {
     if (unit) {
       return getVocabByUnit(unit);
     }
@@ -46,7 +48,7 @@ export default function VocabularyTable() {
     }
 
     return getVocabByLesson(lesson);
-  };
+  }, [lesson, topic, unit]);
 
   const loadData = async () => {
     const res = await fetchVocabs();
@@ -61,6 +63,7 @@ export default function VocabularyTable() {
     const fetchData = async () => {
       setLoading(true);
       setError("");
+      setSaved(false);
 
       try {
         const res = await fetchVocabs();
@@ -90,13 +93,13 @@ export default function VocabularyTable() {
     return () => {
       cancelled = true;
     };
-  }, [lesson, topic, unit]);
+  }, [fetchVocabs]);
 
   /* =========================
      HANDLERS
   ========================= */
 
-  const handleChange = (index, key, value) => {
+  const handleChange = useCallback((index, key, value) => {
     setRows((prev) =>
       prev.map((r, i) =>
         i === index
@@ -106,7 +109,8 @@ export default function VocabularyTable() {
     );
 
     setDirty(true);
-  };
+    setSaved(false);
+  }, []);
 
   const handleAddRow = () => {
     setRows((prev) => [
@@ -134,6 +138,7 @@ export default function VocabularyTable() {
     ]);
 
     setDirty(true);
+    setSaved(false);
   };
 
   const handleSave = async () => {
@@ -141,6 +146,7 @@ export default function VocabularyTable() {
 
     setSaving(true);
     setError("");
+    setSaved(false);
 
     try {
       const edited = rows.filter(
@@ -160,6 +166,7 @@ export default function VocabularyTable() {
       }
 
       await loadData();
+      setSaved(true);
     } catch (err) {
       console.error("Save vocab error:", err);
 
@@ -175,16 +182,22 @@ export default function VocabularyTable() {
      NAVIGATION
   ========================= */
 
+  const changeFilter = (params) => {
+    if (saving || new URLSearchParams(params).toString() === searchParams.toString()) return;
+    if (dirty && !window.confirm("Bạn có thay đổi chưa lưu. Bạn muốn chuyển bộ lọc và bỏ các thay đổi này?")) return;
+    setSearchParams(params);
+  };
+
   const changeLesson = (value) => {
     const next = Math.min(50, Math.max(1, value));
 
-    setSearchParams({
+    changeFilter({
       lesson: String(next),
     });
   };
 
   const changeTopic = (value) => {
-    setSearchParams(
+    changeFilter(
       value
         ? { topic: value }
         : { lesson: String(lesson) },
@@ -194,7 +207,7 @@ export default function VocabularyTable() {
   const changeUnit = (value) => {
     const next = Number(value);
 
-    setSearchParams(
+    changeFilter(
       next
         ? { unit: String(next) }
         : { lesson: String(lesson) },
@@ -206,20 +219,22 @@ export default function VocabularyTable() {
   ========================= */
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-xl font-bold">
-        📘 Bảng từ vựng
+    <div className="vocab-table-page">
+      <h1 className="vocab-page-title">
+        <BookOpen size={21} aria-hidden="true" />
+        Bảng từ vựng
       </h1>
 
       {/* CONTROL */}
-      <div className="flex items-center gap-2 flex-wrap">
+      <div className="vocab-toolbar">
 
         {/* LESSON PREVIOUS */}
         <button
           type="button"
           onClick={() => changeLesson(lesson - 1)}
-          disabled={!!topic || !!unit || lesson <= 1}
-          className="border px-2 py-1 rounded disabled:opacity-40"
+          disabled={saving || !!topic || !!unit || lesson <= 1}
+          aria-label="Bài trước"
+          className="vocab-control vocab-icon-control"
         >
           <ChevronLeft size={18} />
         </button>
@@ -230,7 +245,9 @@ export default function VocabularyTable() {
           onChange={(e) =>
             changeLesson(Number(e.target.value))
           }
-          className="border px-2 py-1 rounded font-semibold"
+          className="vocab-control vocab-filter"
+          aria-label="Bài học Minna"
+          disabled={saving}
         >
           <option value="" disabled>
             -- Chọn bài --
@@ -250,8 +267,9 @@ export default function VocabularyTable() {
         <button
           type="button"
           onClick={() => changeLesson(lesson + 1)}
-          disabled={!!topic || !!unit || lesson >= 50}
-          className="border px-2 py-1 rounded disabled:opacity-40"
+          disabled={saving || !!topic || !!unit || lesson >= 50}
+          aria-label="Bài sau"
+          className="vocab-control vocab-icon-control"
         >
           <ChevronRight size={18} />
         </button>
@@ -262,7 +280,9 @@ export default function VocabularyTable() {
           onChange={(e) =>
             changeTopic(e.target.value)
           }
-          className="border px-2 py-1 rounded"
+          className="vocab-control vocab-filter"
+          aria-label="Topic"
+          disabled={saving}
         >
           <option value="">
             -- Topic --
@@ -281,7 +301,9 @@ export default function VocabularyTable() {
           onChange={(e) =>
             changeUnit(e.target.value)
           }
-          className="border px-2 py-1 rounded font-semibold"
+          className="vocab-control vocab-filter"
+          aria-label="N3 Unit"
+          disabled={saving}
         >
           <option value={0}>
             -- N3 Unit --
@@ -302,32 +324,26 @@ export default function VocabularyTable() {
           type="button"
           onClick={handleSave}
           disabled={!dirty || saving || loading}
-          className={`
-            ml-auto flex items-center gap-2
-            px-4 py-1 rounded text-white
-            ${
-              dirty && !saving && !loading
-                ? "bg-blue-600"
-                : "bg-gray-400"
-            }
-          `}
+          className="vocab-control vocab-save"
+          aria-busy={saving}
         >
-          <Save size={16} />
+          <Save size={16} aria-hidden="true" />
           {saving ? "Đang lưu..." : "Lưu"}
         </button>
       </div>
 
       {/* ERROR */}
       {error && (
-        <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+        <div role="alert" className="vocab-message vocab-error">
           {error}
         </div>
       )}
+      {saved && <p role="status" className="vocab-message vocab-success">Đã lưu từ vựng.</p>}
 
       {/* N3 UNIT INFO */}
       {!!unit && currentUnit && (
-        <div className="text-sm text-gray-600">
-          <span className="font-semibold text-orange-600">
+        <div className="vocab-unit">
+          <span className="font-semibold">
             Unit {currentUnit.unit}
           </span>
 
@@ -345,7 +361,7 @@ export default function VocabularyTable() {
 
       {/* TABLE */}
       {loading ? (
-        <div className="py-8 text-center text-gray-500">
+        <div role="status" className="vocab-message vocab-unit">
           Đang tải từ vựng...
         </div>
       ) : (

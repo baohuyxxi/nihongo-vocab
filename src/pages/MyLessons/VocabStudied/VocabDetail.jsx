@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Volume2, Pencil, Save, X, Loader2 } from 'lucide-react'
 import EditableField from './EditableField'
 import VocabLessonBadge from '../../../components/VocabLessonBadge'
-import { speakJP } from '../../../utils/speak'
+import useJapaneseSpeech from '../../../tts/useJapaneseSpeech'
 import { partOfSpeechMap } from '../../../utils/partOfSpeechMap'
 
 const POS = ['noun','verb_g_1','verb_g_2','verb_g_3','adj_i','adj_na','adverb','conjunction','pronoun','interjection','expression','counter','prefix','suffix']
@@ -10,6 +10,7 @@ const imageUrl = (image) => typeof image === 'string' ? image.trim() : (image?.u
 const Field = ({ label, children }) => children == null || children === '' ? null : <div className="min-w-0"><div className="mb-1 text-xs text-gray-400">{label}</div><div className="break-words text-base font-medium text-gray-800">{children}</div></div>
 
 export default function VocabDetail({ selected, onSave }) {
+  const { speak: speakJapanese } = useJapaneseSpeech()
   const [data, setData] = useState(selected)
   const [editMode, setEditMode] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -29,7 +30,7 @@ export default function VocabDetail({ selected, onSave }) {
   const url = imageUrl(data.image)
   const hasImage = Boolean(url) && !brokenImage
   const update = (key, value) => setData(prev => ({ ...prev, [key]: value }))
-  const speak = () => reading && speakJP(reading, 1)
+  const speak = () => reading && speakJapanese(reading)
 
   const save = async () => {
     if (saving) return
@@ -78,7 +79,7 @@ export default function VocabDetail({ selected, onSave }) {
         <Field label="Nghĩa">{data.meaning}</Field>
         <Field label="Loại từ">{data.partOfSpeech && <span className="inline-flex rounded-lg bg-blue-50 px-2 py-1 text-sm text-blue-700">{partOfSpeechMap[data.partOfSpeech] || data.partOfSpeech}</span>}</Field>
       </div>}
-      {data.example?.jp && !editMode && <div className="mt-3 rounded-xl bg-gray-50 p-3"><div className="flex items-center justify-between"><span className="text-xs text-gray-400">Ví dụ</span><button type="button" onClick={() => speakJP(data.example.jp, 1)} className="rounded p-1 text-gray-500 hover:bg-gray-200" aria-label="Nghe ví dụ"><Volume2 size={16}/></button></div><p className="mt-1 text-base">{data.example.jp}</p>{data.example.vi && <p className="mt-1 text-sm text-gray-500">{data.example.vi}</p>}</div>}
+      {data.example?.jp && !editMode && <div className="mt-3 rounded-xl bg-gray-50 p-3"><div className="flex items-center justify-between"><span className="text-xs text-gray-400">Ví dụ</span><button type="button" onClick={() => speakJapanese(data.example.jp)} className="rounded p-1 text-gray-500 hover:bg-gray-200" aria-label="Nghe ví dụ"><Volume2 size={16}/></button></div><p className="mt-1 text-base">{data.example.jp}</p>{data.example.vi && <p className="mt-1 text-sm text-gray-500">{data.example.vi}</p>}</div>}
     </div>
   </div>
 }

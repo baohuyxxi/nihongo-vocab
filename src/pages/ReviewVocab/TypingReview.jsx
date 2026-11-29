@@ -8,6 +8,7 @@ import {
 } from "react";
 
 import KanaAnswerInput from "../../components/JPInput/KanaAnswerInput";
+import JapaneseSpeechButton from "../../components/JapaneseSpeechButton";
 import SummaryTyping from "../../components/SummaryTyping";
 import { getTypingProgressKey } from "../../utils/typingSession";
 import { getAnswerCells, getExpectedAnswer, normalizeKana } from "../../utils/typingAnswers";
@@ -795,7 +796,7 @@ export default function TypingReview({
 
       <section className="
   flex min-h-[80px]
-  items-center justify-center
+  items-center justify-center gap-2
   rounded-2xl border border-slate-200
   bg-white px-4 py-3
   text-center shadow-sm
@@ -809,6 +810,8 @@ export default function TypingReview({
 ">
           {displayQuestion}
         </div>
+        {q.direction === "jp_vi" && <JapaneseSpeechButton key={q.questionId} text={q.hiragana || q.question}
+          label="Nghe câu hỏi tiếng Nhật" className="text-slate-700" />}
       </section>
 
       {/* ANSWER */}

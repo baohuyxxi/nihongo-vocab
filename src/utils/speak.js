@@ -1,3 +1,5 @@
+export const isJapaneseVoice = ({ lang }) => /^ja(?:[-_]|$)/i.test(lang);
+
 export const speakJP = (text, rate = 1, voice, events) => {
   if (!window.speechSynthesis || !text) return;
 

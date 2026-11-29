@@ -6,6 +6,7 @@ import {
     Sun,
 } from "lucide-react"
 import { useTheme } from "../../hooks/useTheme"
+import JapaneseTtsSettings from "./JapaneseTtsSettings"
 
 export default function SettingsPage() {
     const navigate = useNavigate()
@@ -67,6 +68,8 @@ export default function SettingsPage() {
                     })}
                 </div>
             </section>
+
+            <JapaneseTtsSettings />
 
             {options.map((option) => {
                 const Icon = option.icon

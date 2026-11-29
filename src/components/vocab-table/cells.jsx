@@ -1,22 +1,15 @@
-import { Turtle, Rabbit } from "lucide-react"
-import { speakJP } from "../../utils/speak"
+import JapaneseSpeechButton from "../JapaneseSpeechButton"
 import JPTableInput from "../JPTableInput"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { uploadMedia } from "../../services/upload.service"
 import { ImagePlus } from "lucide-react"
 export function TdJPInput({ value, onChange }) {
   return (
-    <td className="border px-2 py-2 align-top">
+    <td>
       <JPTableInput
         value={value}
         onChange={onChange}
-        className="
-          w-full
-          bg-transparent
-          outline-none
-          text-xl
-          focus:bg-blue-50
-        "
+        className="vocab-field vocab-japanese"
       />
     </td>
   )
@@ -24,43 +17,42 @@ export function TdJPInput({ value, onChange }) {
 
 export function TdCenter({ children }) {
   return (
-    <td className="border text-center font-semibold align-top px-1 text-sm align-middle">
+    <td className="vocab-row-number">
       {children}
     </td>
   )
 }
 
-export function TdInput({ value, onChange, placeholder }) {
+export function TdInput({ value, onChange, label, className = "" }) {
   return (
-    <td className="border px-2 py-2 align-top">
+    <td>
       <input
-        className="w-full bg-transparent outline-none text-xl focus:bg-blue-50"
+        className={"vocab-field " + className}
+        title={value || undefined}
+        aria-label={label}
         value={value || ""}
-        placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
       />
     </td>
   )
 }
 
-export function TdAudio({ row }) {
+function VocabularyAudioButton({ row }) {
   const text = row.hiragana || row.katakana || row.kanji || ""
+  return <JapaneseSpeechButton text={text} />
+}
 
+export function TdAudio({ row }) {
   return (
-    <td className="border align-top">
-      <div className="flex justify-center gap-2 py-2">
-        <button onClick={() => speakJP(text, 0.5)}>
-          <Turtle size={18} />
-        </button>
-        <button onClick={() => speakJP(text, 1)}>
-          <Rabbit size={18} />
-        </button>
+    <td className="vocab-media-cell">
+      <div className="vocab-media-content">
+        <VocabularyAudioButton row={row} />
       </div>
     </td>
   )
 }
 
-export function TdJPInputM({ value, onChange, compact = false, index }) {
+export function TdJPInputM({ value, onChange, compact = false }) {
   return (
 
     <JPTableInput
@@ -104,78 +96,67 @@ export function TdInputM({
 }
 
 export function TdAudioM({ row }) {
-  const text = row.hiragana || row.katakana || row.kanji || ""
-
   return (
     <div className="flex items-center gap-1 px-1">
-      <button onClick={() => speakJP(text, 0.5)}>
-        <Turtle size={18} />
-      </button>
-      <button onClick={() => speakJP(text, 1)}>
-        <Rabbit size={18} />
-      </button>
+      <VocabularyAudioButton row={row} />
     </div>
   )
 }
 
 export function TdImage({ value, onChange }) {
-  const [preview, setPreview] = useState(value || "")
+  const [pendingUrl, setPendingUrl] = useState("")
+  const latestUpload = useRef(null)
+  const preview = pendingUrl || value
+
+  useEffect(() => () => { latestUpload.current = null }, [])
 
   useEffect(() => {
-    setPreview(value || "")
-  }, [value])
+    if (pendingUrl) return () => URL.revokeObjectURL(pendingUrl)
+  }, [pendingUrl])
 
-  const handleFile = (e) => {
+  const handleFile = async (e) => {
     const file = e.target.files[0]
     if (!file) return
 
     const url = URL.createObjectURL(file)
-    setPreview(url)
+    latestUpload.current = url
+    setPendingUrl(url)
 
-    uploadMedia(file).then((res) => {
-      onChange(res.url)
-    })
+    try {
+      const res = await uploadMedia(file)
+      if (latestUpload.current === url) onChange(res.url)
+    } catch (error) {
+      console.error("Upload vocab image error:", error)
+    } finally {
+      if (latestUpload.current === url) setPendingUrl("")
+    }
   }
 
   return (
-    <td className="border px-2 py-2 text-center">
-      <div className="flex justify-center">
+    <td className="vocab-media-cell">
+      <div className="vocab-media-content">
 
-        <label className="relative cursor-pointer group">
+        <label className="vocab-image-control">
 
           {/* preview image */}
           {preview ? (
             <>
               <img
                 src={preview}
-                alt="preview"
-                className="
-                  w-14 h-14 object-cover rounded border
-                  group-hover:opacity-70 transition
-                "
+                alt=""
+                className="vocab-thumbnail"
               />
 
               {/* hover overlay */}
               <div
-                className="
-                  absolute inset-0
-                  flex items-center justify-center
-                  opacity-0 group-hover:opacity-100
-                  transition
-                "
+                className="vocab-image-overlay"
               >
                 <ImagePlus size={18} className="text-white drop-shadow" />
               </div>
             </>
           ) : (
             <div
-              className="
-                w-14 h-14
-                flex items-center justify-center
-                border rounded
-                text-gray-400
-                hover:bg-gray-100
-              "
+              className="vocab-image-placeholder"
             >
               <ImagePlus size={20} />
             </div>
@@ -184,7 +165,8 @@ export function TdImage({ value, onChange }) {
           <input
             type="file"
             accept="image/*"
-            className="hidden"
+            aria-label={preview ? "Thay ảnh từ vựng" : "Thêm ảnh từ vựng"}
+            className="sr-only"
             onChange={handleFile}
           />
         </label>

@@ -1,5 +1,7 @@
 # React + Vite
 
+App dùng các giọng tiếng Nhật mà trình duyệt cung cấp. Bạn có thể chọn giọng, chỉnh tốc độ và nghe thử trong **Cài đặt → Giọng đọc tiếng Nhật**.
+
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
 Currently, two official plugins are available:
