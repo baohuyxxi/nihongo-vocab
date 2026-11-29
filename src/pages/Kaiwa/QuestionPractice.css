@@ -1,0 +1,50 @@
+.kaiwa-shadowing-control {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 4.25rem;
+  height: 4.25rem;
+  border: 1px solid var(--color-border-primary);
+  border-radius: 50%;
+  background: var(--color-information-surface);
+  color: var(--color-accent);
+}
+
+.kaiwa-shadowing-control:disabled { opacity: 0.5; }
+.kaiwa-shadowing-control:enabled:active { transform: scale(0.96); }
+.kaiwa-sample { width: 4.75rem; height: 4.75rem; }
+.kaiwa-compact-control { width: 2.75rem; height: 2.75rem; }
+.kaiwa-shadowing-control[data-active="true"] { border-color: var(--color-accent); }
+
+.kaiwa-wave {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 36px;
+  color: var(--color-accent);
+  opacity: 0.65;
+}
+
+.kaiwa-wave span {
+  width: 3px;
+  border-radius: 999px;
+  background: currentColor;
+  transform: scaleY(0.45);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .kaiwa-shadowing-control:enabled:hover { color: var(--color-accent-hover); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .kaiwa-wave[data-active="true"] span { animation: kaiwa-shadowing-wave 760ms ease-in-out infinite alternate; }
+  .kaiwa-mic[data-active="true"] { animation: kaiwa-shadowing-mic 1s ease-in-out infinite alternate; }
+}
+
+@keyframes kaiwa-shadowing-wave {
+  to { transform: scaleY(1); }
+}
+
+@keyframes kaiwa-shadowing-mic {
+  to { box-shadow: 0 0 0 5px var(--color-information-surface); }
+}

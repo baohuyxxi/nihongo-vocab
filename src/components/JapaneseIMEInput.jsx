@@ -2,7 +2,7 @@ import { forwardRef, useEffect, useRef } from "react"
 import { bind, unbind } from "wanakana"
 
 const JapaneseIMEInput = forwardRef(function JapaneseIMEInput(
-  { direction, value, onChange, onSubmit, disabled, showSubmit = true, maxLength, id },
+  { direction, value, onChange, onSubmit, disabled, showSubmit = true, maxLength, id, multiline = false },
   ref
 ) {
   const boundRef = useRef(false)
@@ -47,12 +47,14 @@ const JapaneseIMEInput = forwardRef(function JapaneseIMEInput(
     onChange?.(e.target.value)
   }
 
+  const Field = multiline ? "textarea" : "input"
+
   return (
     <div className="space-y-3">
-      <input
+      <Field
         ref={ref}
         id={id}
-        type="text"
+        {...(multiline ? { rows: 3 } : { type: "text" })}
         value={value ?? ""}
         onChange={handleChange}
         disabled={disabled}
@@ -62,7 +64,9 @@ const JapaneseIMEInput = forwardRef(function JapaneseIMEInput(
         autoCorrect="off"
         autoCapitalize="off"
         inputMode={direction === "vi_jp" ? "text" : "text"}
-        className={sharedInputClass}
+        className={multiline
+          ? "block w-full resize-y rounded-xl border border-[var(--color-input-border)] bg-[var(--color-input-background)] px-3 py-2 text-base leading-relaxed text-[var(--color-text-primary)] disabled:opacity-70"
+          : sharedInputClass}
         placeholder={direction === "vi_jp" ? "ひらがな / カタカナ" : "Nhập nghĩa tiếng Việt"}
         onKeyDown={(e) => {
           if (direction === "vi_jp" && (e.nativeEvent.isComposing || e.keyCode === 229)) return

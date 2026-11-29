@@ -26,6 +26,11 @@ export function practiceCounts(answers) {
   return { known, retry: answers.length - known };
 }
 
+export function nextUnassessedIndex(ids, answered, after) {
+  const later = ids.findIndex((id, index) => index > after && !answered.has(id));
+  return later >= 0 ? later : ids.findIndex((id) => !answered.has(id));
+}
+
 export function savedPractice(storage, key, now = Date.now()) {
   const current = readStored(storage, key);
   if (current) return current;

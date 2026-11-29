@@ -59,7 +59,7 @@ export default function QuestionConfigPage() {
           <select className={button + " theme-panel w-full"} value={config.limit}
             onChange={(event) => update({ limit: event.target.value })}>
             {options.map((option) => <option key={option} value={option}>
-              {option === "all" ? "Tất cả" : option}
+              {option === "all" ? "Tất cả (tối đa 50)" : option}
             </option>)}
           </select>
         </label>
