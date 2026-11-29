@@ -24,6 +24,10 @@ const Homophones = lazy(() => import("../pages/MyLessons/Homophones"))
 const VocabStudied  = lazy(() => import("../pages/MyLessons/VocabStudied/VocabStudied"))
 const TopicManagerPage = lazy(() => import("../pages/MyLessons/TopicManager/TopicManagerPage"))
 const KaiwaPage = lazy(() => import("../pages/Kaiwa/KaiwaPage"))
+const KaiwaQuestions = lazy(() => import("../pages/Kaiwa/KaiwaQuestions"))
+const QuestionConfig = lazy(() => import("../pages/Kaiwa/QuestionConfigPage"))
+const QuestionPractice = lazy(() => import("../pages/Kaiwa/QuestionPractice"))
+const QuestionResult = lazy(() => import("../pages/Kaiwa/QuestionResultPage"))
 const GrammarPage = lazy(() => import("../pages/GrammarPage/index"))
 const KanjiFrequencyPage  = lazy(() => import("../pages/MyLessons/KanjiFrequency/KanjiFrequency"))
 
@@ -151,6 +155,16 @@ export default function AppRoutes() {
           </Suspense>
         }
       />
+      <Route path="/kaiwa/dialogue" element={
+        <Suspense fallback={<div>Loading...</div>}><KaiwaPage dialogue /></Suspense>
+      } />
+      <Route path="/kaiwa/questions" element={
+        <Suspense fallback={<div>Loading...</div>}><KaiwaQuestions /></Suspense>
+      }>
+        <Route index element={<QuestionConfig />} />
+        <Route path="practice" element={<QuestionPractice />} />
+        <Route path="result" element={<QuestionResult />} />
+      </Route>
       <Route
         path="/grammar/"
         element={

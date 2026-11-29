@@ -18,17 +18,24 @@ export function writeStored(storage, key, value) {
   }
 }
 
-export const practiceKey = (textbook, lesson) => `kaiwa.practice.v1:${textbook}:${lesson}`;
 export const isExpired = (record, now = Date.now()) =>
   !Number.isFinite(Date.parse(record?.startedAt)) || now - Date.parse(record.startedAt) >= TTL;
-
-export function availableLessons(dialogues, questions) {
-  return [...new Set([...dialogues, ...questions].map(({ lesson }) => lesson))]
-    .filter((lesson) => Number.isSafeInteger(lesson) && lesson > 0)
-    .sort((a, b) => a - b);
-}
 
 export function practiceCounts(answers) {
   const known = answers.filter(({ selfAssessment }) => selfAssessment === "known").length;
   return { known, retry: answers.length - known };
+}
+
+export function savedPractice(storage, key, now = Date.now()) {
+  const current = readStored(storage, key);
+  if (current) return current;
+  try {
+    return Object.keys(storage)
+      .filter((name) => name.startsWith("kaiwa.practice.v1:"))
+      .map((storageKey) => ({ ...readStored(storage, storageKey), storageKey }))
+      .filter((record) => !isExpired(record, now))
+      .sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))[0] ?? null;
+  } catch {
+    return null;
+  }
 }

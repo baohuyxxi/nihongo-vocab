@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   completePractice, createPractice, getPractice, isInvalidPractice, kaiwaError, kaiwaStatus, saveAssessment,
 } from "../../services/kaiwaApi";
-import { isExpired, practiceKey, readStored, writeStored } from "./kaiwaState";
+import { isExpired, savedPractice, writeStored } from "./kaiwaState";
 
 const EXPIRED = "Phiên luyện tập đã hết hạn hoặc không còn hợp lệ. Bạn có thể bắt đầu phiên mới.";
 const STORED_WARNING = "Không lưu được phiên trong tab này. Hãy hoàn thành trước khi tải lại.";
@@ -12,20 +12,22 @@ function initialIndex(session, savedIndex) {
   return Math.min(Math.max(0, index), session.questions.length - 1);
 }
 
-export default function useKaiwaPractice(textbook, lesson) {
-  const key = practiceKey(textbook, lesson);
-  const [initial] = useState(() => readStored(sessionStorage, key));
+const key = "kaiwa.practice.v2";
+
+export default function useKaiwaPractice() {
+  const [initial] = useState(() => savedPractice(sessionStorage, key));
   const record = useRef(initial);
   const mutation = useRef(null);
   const [session, setSession] = useState(null);
   const [drafts, setDrafts] = useState(initial?.drafts ?? {});
-  const [active, setActive] = useState(false);
   const [index, setIndex] = useState(0);
+  const [order, setOrder] = useState(initial?.order ?? []);
   const [checking, setChecking] = useState(Boolean(initial));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [warning, setWarning] = useState("");
   const [retryCheck, setRetryCheck] = useState(0);
+  const [lookupFailed, setLookupFailed] = useState(false);
 
   useEffect(() => {
     const saved = record.current;
@@ -38,21 +40,31 @@ export default function useKaiwaPractice(textbook, lesson) {
           await Promise.resolve();
           if (controller.signal.aborted) return;
           record.current = null;
-          writeStored(sessionStorage, key, null);
+          writeStored(sessionStorage, saved.storageKey ?? key, null);
           setError(EXPIRED);
           return;
         }
         const restored = await getPractice(saved, controller.signal);
         if (controller.signal.aborted) return;
+        if (saved.storageKey) {
+          const { storageKey, ...next } = saved;
+          if (writeStored(sessionStorage, key, next)) {
+            writeStored(sessionStorage, storageKey, null);
+            record.current = next;
+          }
+        }
+        setLookupFailed(false);
         setSession(restored);
         setIndex(initialIndex(restored, saved.index));
       } catch (failure) {
         if (controller.signal.aborted) return;
         if (isInvalidPractice(failure)) {
+          setLookupFailed(false);
           record.current = null;
-          writeStored(sessionStorage, key, null);
+          writeStored(sessionStorage, saved.storageKey ?? key, null);
           setError(EXPIRED);
         } else {
+          setLookupFailed(true);
           setError(kaiwaError(failure));
         }
       } finally {
@@ -62,13 +74,17 @@ export default function useKaiwaPractice(textbook, lesson) {
 
     void lookup();
     return () => controller.abort();
-  }, [key, retryCheck]);
+  }, [retryCheck]);
 
   useEffect(() => () => mutation.current?.abort(), []);
 
   function persist(next) {
-    record.current = next;
-    setWarning(writeStored(sessionStorage, key, next) ? "" : STORED_WARNING);
+    const legacyKey = record.current?.storageKey;
+    const { storageKey, ...data } = next ?? {};
+    const stored = writeStored(sessionStorage, key, next ? data : null);
+    if (stored && legacyKey) writeStored(sessionStorage, legacyKey, null);
+    record.current = stored && storageKey ? data : next;
+    setWarning(stored ? "" : STORED_WARNING);
   }
 
   function navigate(nextIndex) {
@@ -89,13 +105,12 @@ export default function useKaiwaPractice(textbook, lesson) {
     setSaving(true);
     setError("");
     try {
-      await operation(controller.signal);
+      return await operation(controller.signal);
     } catch (failure) {
       if (controller.signal.aborted) return;
       if (record.current && isInvalidPractice(failure)) {
         persist(null);
         setSession(null);
-        setActive(false);
         setError(EXPIRED);
       } else {
         setError(kaiwaError(failure));
@@ -106,12 +121,12 @@ export default function useKaiwaPractice(textbook, lesson) {
     }
   }
 
-  function start() {
+  function start({ textbook, lessons, limit, shuffle }) {
     return run(async (signal) => {
       // A failed creation must not invalidate a previously saved session.
       let created;
       try {
-        created = await createPractice({ textbook, lessons: [lesson], source: "all", limit: 10 }, signal);
+        created = await createPractice({ textbook, lessons, source: "all", limit, shuffle }, signal);
       } catch (failure) {
         if (!signal.aborted) setError(kaiwaError(failure));
         return;
@@ -119,28 +134,30 @@ export default function useKaiwaPractice(textbook, lesson) {
       if (signal.aborted) return;
       const { accessToken: token, ...data } = created;
       if (!data.sessionId || !token) throw new Error("Invalid practice response");
-      persist({ sessionId: data.sessionId, token, startedAt: data.startedAt, drafts: {}, index: 0 });
+      const nextOrder = data.questions.map(({ _id }) => _id);
+      persist({ sessionId: data.sessionId, token, startedAt: data.startedAt, drafts: {}, index: 0, order: nextOrder });
+      setOrder(nextOrder);
       setSession(data);
       setDrafts({});
       setIndex(0);
-      setActive(true);
+      return true;
     });
   }
 
   function assess(questionId, selfAssessment) {
     return run(async (signal) => {
       const saved = record.current;
+      const userAnswer = saved.drafts[questionId] ?? "";
       let updated;
       try {
-        updated = await saveAssessment(saved, {
-          questionId, selfAssessment, userAnswer: saved.drafts[questionId] ?? "",
-        }, signal);
+        updated = await saveAssessment(saved, { questionId, selfAssessment, userAnswer }, signal);
       } catch (failure) {
         if (signal.aborted || kaiwaStatus(failure) !== 409) throw failure;
         updated = await getPractice(saved, signal);
         if (signal.aborted) return;
         setError("Đã đồng bộ phiên với máy chủ.");
-        if (!updated.answers.some((answer) => answer.questionId === questionId)) {
+        if (!updated.answers.some((answer) => answer.questionId === questionId &&
+            answer.selfAssessment === selfAssessment && (answer.userAnswer ?? "") === userAnswer)) {
           setSession(updated);
           return;
         }
@@ -148,8 +165,10 @@ export default function useKaiwaPractice(textbook, lesson) {
       if (signal.aborted) return;
       setSession(updated);
       const answered = new Set(updated.answers.map((answer) => answer.questionId));
-      const later = updated.questions.findIndex((question, i) => i > index && !answered.has(question._id));
-      navigate(later >= 0 ? later : initialIndex(updated));
+      const ids = order.length ? order : updated.questionIds;
+      const later = ids.findIndex((id, i) => i > index && !answered.has(id));
+      const first = ids.findIndex((id) => !answered.has(id));
+      if (first >= 0) navigate(later >= 0 ? later : first);
     });
   }
 
@@ -164,24 +183,25 @@ export default function useKaiwaPractice(textbook, lesson) {
         const updated = await getPractice(saved, signal);
         if (signal.aborted) return;
         setSession(updated);
-        navigate(initialIndex(updated));
+        const first = (order.length ? order : updated.questionIds).findIndex((id) =>
+          !updated.answers.some(({ questionId }) => questionId === id));
+        if (first >= 0) navigate(first);
         if (updated.status !== "completed") setError("Đã đồng bộ phiên. Hãy tự đánh giá các câu còn lại.");
       }
     });
   }
 
   return {
-    session, checking, saving, error, warning, active, index, drafts,
-    canRetryLookup: Boolean(initial && !session && !checking && record.current),
+    session, checking, saving, error, warning, index, drafts,
+    questions: order.length && session
+      ? order.map((id) => session.questions.find(({ _id }) => _id === id)).filter(Boolean)
+      : session?.questions ?? [],
+    canRetryLookup: !session && !checking && lookupFailed,
     retryLookup() {
       setError("");
       setChecking(true);
       setRetryCheck((value) => value + 1);
     },
     start, assess, complete, navigate, draft,
-    resume: () => {
-      setError("");
-      setActive(true);
-    },
   };
 }
