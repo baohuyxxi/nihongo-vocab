@@ -7,10 +7,11 @@ export default function useFlashcardKeyboard({
     markKnown,
     markUnknown,
     speak,
-    currentJP,
 }) {
     useEffect(() => {
         const handleKey = (e) => {
+            if (e.defaultPrevented || e.target?.closest?.("input:not([type=checkbox]), select, textarea, [contenteditable=true]")) return
+            if (e.key === " " && e.target?.closest?.("button, input[type=checkbox]")) return
             switch (e.key) {
                 case "ArrowRight":
                     next()
@@ -38,9 +39,7 @@ export default function useFlashcardKeyboard({
                     markKnown()
                     break
                 case "3":
-                    if (currentJP) {
-                        speak(currentJP)
-                    }
+                    speak?.()
                     break
                 default:
                     break
@@ -49,5 +48,5 @@ export default function useFlashcardKeyboard({
 
         window.addEventListener("keydown", handleKey)
         return () => window.removeEventListener("keydown", handleKey)
-    }, [next, prev, flip, markKnown, markUnknown, speak, currentJP,])
+    }, [next, prev, flip, markKnown, markUnknown, speak])
 }

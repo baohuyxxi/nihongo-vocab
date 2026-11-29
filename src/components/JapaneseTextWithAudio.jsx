@@ -1,6 +1,7 @@
 
 import { useEffect, useRef } from "react";
 
+import FlashcardJapaneseText from "./flashcard/FlashcardJapaneseText";
 import AutoFitText from "./flashcard/AutoFitText";
 import JapaneseRubyText from "./JapaneseRubyText";
 
@@ -11,6 +12,7 @@ export default function JapaneseTextWithAudio({
   kanji,
   hiragana,
   showFurigana = true,
+  fitJapanese = false,
 }) {
   const normalizedText =
     typeof text === "string"
@@ -73,7 +75,12 @@ export default function JapaneseTextWithAudio({
           sm:px-6 sm:py-10
         "
       >
-        {hasKanji ? (
+        {fitJapanese ? (
+          <div className="grid h-full min-w-0 place-items-center">
+            <FlashcardJapaneseText text={kanji || normalizedText} hiragana={hiragana}
+              showFurigana={showFurigana} />
+          </div>
+        ) : hasKanji ? (
           <div className="
             flex h-full w-full
             items-center justify-center
