@@ -34,7 +34,7 @@ import useFlashcardKeyboard
   from "../../components/flashcard/useFlashcardKeyboard"
 
 
-import { speakJP } from "../../utils/speak"
+import useJapaneseSpeech from "../../tts/useJapaneseSpeech"
 import { resolveFlashcardSpeech } from "../../utils/flashcardSpeech"
 
 const FLASHCARD_PROGRESS_KEY =
@@ -75,7 +75,7 @@ export default function FlashcardReview({
   const [flipDelay, setFlipDelay] = useState(4000)
   const [listening, setListening] = useState(savedProgress?.listening === true)
   const [repeatTransition, setRepeatTransition] = useState(0)
-  const utterance = useRef(null)
+  const { speak: speakJapanese, stop: stopSpeech, available: speechAvailable } = useJapaneseSpeech()
   const [processing, setProcessing] = useState(false)
   const [repeatMap, setRepeatMap] = useState(savedProgress?.repeatMap || {})
   const [startTime, setStartTime] = useState(savedProgress?.startTime || Date.now())
@@ -267,29 +267,19 @@ export default function FlashcardReview({
       SPEAK
   ====================== */
 
-  const stopSpeech = useCallback(() => {
-    if (!utterance.current) return
-    utterance.current = null
-    window.speechSynthesis?.cancel()
-  }, [])
-
   const speak = useCallback(() => {
-    if (!speechText) return
-    const voices = window.speechSynthesis?.getVoices?.() ?? []
-    const japanese = voices.filter(({ lang }) => /^ja(?:[-_]|$)/i.test(lang))
-    const voice = japanese.find((item) => item.default) ?? japanese[0]
-    utterance.current = speakJP(speechText, 1, voice)
-  }, [speechText])
+    speakJapanese(speechText)
+  }, [speechText, speakJapanese])
 
   useLayoutEffect(() => {
-    if (!listeningCard) return stopSpeech
+    if (!listeningCard || !speechAvailable) return stopSpeech
     // Defer so StrictMode can clean up its first setup before any speech is queued.
     const timer = setTimeout(speak, 0)
     return () => {
       clearTimeout(timer)
       stopSpeech()
     }
-  }, [card, index, repeatTransition, listeningCard, speak, stopSpeech])
+  }, [card, index, repeatTransition, listeningCard, speak, speechAvailable, stopSpeech])
 
 
   /* ======================

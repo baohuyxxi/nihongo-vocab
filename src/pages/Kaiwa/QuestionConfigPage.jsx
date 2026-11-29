@@ -1,10 +1,8 @@
 import { ArrowLeft, Headphones } from "lucide-react";
 import { Link, useNavigate, useOutletContext } from "react-router-dom";
 import { button, panel, primary, ResourceState } from "./KaiwaUi";
-import KaiwaVoiceSettings from "./KaiwaVoiceSettings";
 import LessonRangeSlider from "./LessonRangeSlider";
 import { selectedLessonStats, textbookForLesson } from "./lessonRange";
-import useKaiwaAudio from "./useKaiwaAudio";
 import useKaiwaLessonStats from "./useKaiwaLessonStats";
 
 const options = ["10", "20", "30", "50", "all"];
@@ -22,9 +20,8 @@ function getRange(stats, config) {
 }
 
 export default function QuestionConfigPage() {
-  const { practice, voice, config, setConfig } = useOutletContext();
+  const { practice, config, setConfig } = useOutletContext();
   const navigate = useNavigate();
-  const audio = useKaiwaAudio();
   const catalog = useKaiwaLessonStats();
   const stats = catalog.value ?? [];
   const range = getRange(stats, config);
@@ -34,7 +31,6 @@ export default function QuestionConfigPage() {
 
   async function start() {
     if (!selection.textbook) return;
-    audio.stop();
     const started = await practice.start({
       textbook: selection.textbook, lessons: selection.lessons, limit, shuffle: config.shuffle,
     });
@@ -69,8 +65,7 @@ export default function QuestionConfigPage() {
         </label>
       </section>
       <section className={panel}>
-        <h2 className="text-lg font-bold">Âm thanh</h2>
-        <KaiwaVoiceSettings voice={voice} audio={audio} />
+        <h2 className="text-lg font-bold">Tùy chọn luyện tập</h2>
         <label className="flex min-h-10 items-center gap-2">
           <input type="checkbox" checked={config.shuffle}
             onChange={(event) => update({ shuffle: event.target.checked })} />

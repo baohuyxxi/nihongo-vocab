@@ -1,4 +1,5 @@
 import GrammarStructure from "./GrammarStructure"
+import JapaneseSpeechButton from "../../components/JapaneseSpeechButton"
 
 export default function GrammarDetail({ grammar, onClose }) {
     if (!grammar) return null
@@ -90,8 +91,9 @@ export default function GrammarDetail({ grammar, onClose }) {
                                     key={i}
                                     className="bg-slate-50 hover:bg-slate-100/70 transition rounded-xl p-4 border border-slate-100 space-y-1"
                                 >
-                                    <div className="text-lg font-medium text-gray-900 font-sans tracking-wide">
-                                        {i + 1}. {ex.jp}
+                                    <div className="flex items-center justify-between gap-2 text-lg font-medium text-gray-900 font-sans tracking-wide">
+                                        <span>{i + 1}. {ex.jp}</span>
+                                        <JapaneseSpeechButton text={ex.jp} label={"Nghe ví dụ " + (i + 1)} />
                                     </div>
                                     {ex.hiragana && (
                                         <div className="text-xs text-gray-400 font-normal font-sans pl-4">

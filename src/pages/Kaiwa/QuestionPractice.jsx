@@ -1,13 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ChevronLeft, ChevronRight, Headphones, Play, RotateCcw, SlidersHorizontal, Square, Volume2, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Headphones, Play, RotateCcw, Square, Volume2 } from "lucide-react";
 import { Link, Navigate, useOutletContext, useSearchParams } from "react-router-dom";
 import JapaneseIMEInput from "../../components/JapaneseIMEInput";
 import { button, Japanese, panel, primary } from "./KaiwaUi";
-import KaiwaVoiceSettings, { VoiceSpeed } from "./KaiwaVoiceSettings";
 import useKaiwaAudio from "./useKaiwaAudio";
-import { selectPlaybackVoice } from "./useKaiwaVoiceConfig";
 
-function QuestionAudio({ item, index, audio, voice, selected, play, onSettings }) {
+function QuestionAudio({ item, index, audio, voice, play }) {
+  const { selected } = voice;
   const playing = audio.status === "playing" && audio.activeId === item._id;
   const loading = audio.status === "loading" && audio.activeId === item._id;
   const blocked = audio.status === "blocked" && audio.activeId === item._id;
@@ -16,10 +15,6 @@ function QuestionAudio({ item, index, audio, voice, selected, play, onSettings }
   return <section className="rounded-3xl bg-blue-500/10 px-4 py-4 text-center sm:py-5" aria-label="Âm thanh câu hỏi">
     <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
       <p className="font-semibold">Câu {index + 1}</p>
-      <VoiceSpeed voice={voice} onChange={(patch) => {
-        audio.stop();
-        voice.update(patch);
-      }} />
     </div>
     <div className="my-2 flex items-center justify-center gap-4">
       <Waveform playing={playing} />
@@ -35,7 +30,9 @@ function QuestionAudio({ item, index, audio, voice, selected, play, onSettings }
     </p>
     {blocked && <p role="status" className="text-sm">Trình duyệt cần thao tác phát. Hãy nhấn nút nghe.</p>}
     <p className="theme-muted text-sm">
-      {playing ? audio.voiceLabel : selected?.label ?? (voice.loading ? "Đang tải giọng tiếng Nhật…" : "")}
+      {playing ? audio.voiceLabel : selected
+        ? (voice.config.mode === "random" ? "Giọng ngẫu nhiên" : selected.label)
+        : (voice.loading ? "Đang tải giọng tiếng Nhật…" : "")}
     </p>
     <div className="mt-3 flex justify-center gap-2">
       <button type="button" className={button} disabled={!selected || loading} onClick={play}>
@@ -49,35 +46,9 @@ function QuestionAudio({ item, index, audio, voice, selected, play, onSettings }
       <p role="alert">{audio.error
         ? "Không phát được giọng này. Hãy thử lại hoặc chọn giọng khác."
         : voice.emptyMessage}</p>
-      <button type="button" className={button} onClick={onSettings}>Chọn giọng đọc</button>
+      <Link className={button} to="/settings">Chọn giọng đọc</Link>
     </div>}
   </section>;
-}
-
-function AudioSettingsDialog({ voice, audio, onClose }) {
-  const dialog = useRef(null);
-
-  useEffect(() => {
-    const element = dialog.current;
-    element.showModal();
-    return () => element.close();
-  }, []);
-
-  return <dialog ref={dialog} aria-labelledby="kaiwa-audio-settings-title"
-    onCancel={(event) => {
-      event.preventDefault();
-      onClose();
-    }}
-    className="theme-panel fixed inset-x-0 bottom-0 top-auto m-0 w-full max-w-none overflow-y-auto rounded-t-2xl p-4 shadow-2xl backdrop:bg-slate-950/55 sm:inset-0 sm:m-auto sm:w-11/12 sm:max-w-xl sm:rounded-2xl"
-    style={{ maxHeight: "min(85vh, 38rem)" }}>
-    <div className="mb-3 flex items-center justify-between gap-3">
-      <h2 id="kaiwa-audio-settings-title" className="text-lg font-bold">Cài đặt âm thanh</h2>
-      <button type="button" className={button} onClick={onClose} aria-label="Đóng cài đặt âm thanh">
-        <X size={18} aria-hidden="true" />
-      </button>
-    </div>
-    <KaiwaVoiceSettings voice={voice} audio={audio} showSpeed={false} />
-  </dialog>;
 }
 
 function Waveform({ playing }) {
@@ -98,46 +69,35 @@ function QuestionCard({ item, index, answer, draft, onDraft, onAssess, saving, v
   const audio = useKaiwaAudio();
   const input = useRef(null);
   const autoPlayed = useRef(false);
-  const [settings, setSettings] = useState(false);
   const [showQuestionJP, setShowQuestionJP] = useState(false);
   const [showQuestionVI, setShowQuestionVI] = useState(false);
   const [showSuggestedAnswers, setShowSuggestedAnswers] = useState(false);
   const [showInput, setShowInput] = useState(false);
-  const [random] = useState(() => Math.random());
-  const selected = useMemo(() => selectPlaybackVoice(voice, random), [voice, random]);
-  const { play, stop } = audio;
+  const { selected, choose } = voice;
+  const { play } = audio;
 
   useEffect(() => {
     if (!autoplay || !selected || autoPlayed.current) return;
     const timer = setTimeout(() => {
       if (autoPlayed.current) return;
+      const choice = choose();
+      if (!choice) return;
       autoPlayed.current = true;
-      play([{ id: item._id, jp: item.question.jp, voice: selected }]);
+      play([{ id: item._id, jp: item.question.jp, voice: choice }]);
     }, 0);
     return () => clearTimeout(timer);
-  }, [autoplay, item, play, selected]);
+  }, [autoplay, choose, item, play, selected]);
 
   function playText(id, jp) {
     autoPlayed.current = true;
-    if (selected) play([{ id, jp, voice: selected }]);
-  }
-
-  function toggleSettings(open) {
-    autoPlayed.current = true;
-    stop();
-    setSettings(open);
+    const choice = choose();
+    if (choice) play([{ id, jp, voice: choice }]);
   }
 
   return <>
-    <PracticeHeader index={index} {...progress}>
-      <button type="button" className={button} aria-haspopup="dialog" aria-expanded={settings}
-        onClick={() => toggleSettings(true)}>
-        <SlidersHorizontal size={17} /> Cài đặt âm thanh
-      </button>
-    </PracticeHeader>
-    {settings && <AudioSettingsDialog voice={voice} audio={audio} onClose={() => toggleSettings(false)} />}
-    <QuestionAudio item={item} index={index} audio={audio} voice={voice} selected={selected}
-      onSettings={() => toggleSettings(true)} play={() => playText(item._id, item.question.jp)} />
+    <PracticeHeader index={index} {...progress} />
+    <QuestionAudio item={item} index={index} audio={audio} voice={voice}
+      play={() => playText(item._id, item.question.jp)} />
     <section className={panel}>
       <p className="font-medium"><Headphones size={17} className="mr-2 inline" />Tự trả lời thành tiếng rồi chọn mức tự đánh giá.</p>
       {answer ? <p role="status" className="font-medium">
@@ -182,7 +142,7 @@ function QuestionCard({ item, index, answer, draft, onDraft, onAssess, saving, v
   </>;
 }
 
-function PracticeHeader({ index, count, answered, retry, children }) {
+function PracticeHeader({ index, count, answered, retry }) {
   return <header className="space-y-2">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <Link className={button} to={retry ? "/kaiwa/questions/result" : "/kaiwa/questions"}>
@@ -194,7 +154,6 @@ function PracticeHeader({ index, count, answered, retry, children }) {
     </div>
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h1 className="text-2xl font-bold">{retry ? "Luyện lại câu chưa nhớ" : "Nghe & trả lời"}</h1>
-      {children}
     </div>
     <div className="h-2.5 overflow-hidden rounded-full bg-slate-500/20"
       role="progressbar" aria-label="Tiến độ tự đánh giá" aria-valuemin={0} aria-valuemax={count} aria-valuenow={answered}>

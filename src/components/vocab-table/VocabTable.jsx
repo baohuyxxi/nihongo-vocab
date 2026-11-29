@@ -1,26 +1,20 @@
 import { Plus } from "lucide-react"
-import { useEffect, useState } from "react"
+import { useCallback, useLayoutEffect, useRef } from "react"
 import VocabTableDesktop from "./VocabTableDesktop"
-import VocabTableMobile from "./VocabTableMobile"
-import VocabTableTablet from "./VocabTableTablet" // 👈 sẽ tạo
 import { isHiragana, isKatakana } from "../../utils/kana"
 
 export default function VocabTable({ rows, onChange, onAddRow }) {
-  const [layout, setLayout] = useState("desktop")
+  const scrollRef = useRef(null)
+  const addingRow = useRef(false)
 
-  useEffect(() => {
-    const check = () => {
-      const w = window.innerWidth
-      if (w < 768) setLayout("mobile")
-      else if (w <= 1024) setLayout("tablet")
-      else setLayout("desktop")
-    }
-    check()
-    window.addEventListener("resize", check)
-    return () => window.removeEventListener("resize", check)
-  }, [])
+  useLayoutEffect(() => {
+    if (!addingRow.current) return
+    addingRow.current = false
+    const scroll = scrollRef.current
+    scroll.scrollTop = scroll.scrollHeight
+  }, [rows.length])
 
-  const handleKanaChange = (index, value, meta = {}) => {
+  const handleKanaChange = useCallback((index, value, meta = {}) => {
     if (meta.composing) return
 
     if (isHiragana(value)) {
@@ -33,40 +27,28 @@ export default function VocabTable({ rows, onChange, onAddRow }) {
       onChange(index, "hiragana", value)
       onChange(index, "katakana", "")
     }
-  }
+  }, [onChange])
 
   return (
-    <div className="overflow-auto border bg-white rounded">
-      {layout === "mobile" && (
-        <VocabTableMobile
-          rows={rows}
-          onChange={onChange}
-          onKanaChange={handleKanaChange}
-        />
-      )}
-
-      {layout === "tablet" && (
-        <VocabTableTablet
-          rows={rows}
-          onChange={onChange}
-          onKanaChange={handleKanaChange}
-        />
-      )}
-
-      {layout === "desktop" && (
+    <div className="vocab-table-panel">
+      <div ref={scrollRef} className="vocab-table-scroll" role="region" aria-label="Dữ liệu từ vựng" tabIndex={0}>
         <VocabTableDesktop
           rows={rows}
           onChange={onChange}
           onKanaChange={handleKanaChange}
         />
-      )}
+      </div>
 
-      <div className="border-t bg-gray-50 p-4 text-center">
+      <div className="vocab-table-footer">
         <button
-          onClick={onAddRow}
-          className="flex items-center gap-2 mx-auto text-blue-600"
+          type="button"
+          onClick={() => {
+            addingRow.current = true
+            onAddRow()
+          }}
+          className="vocab-control"
         >
-          <Plus size={20} />
+          <Plus size={16} aria-hidden="true" />
           Thêm từ vựng
         </button>
       </div>

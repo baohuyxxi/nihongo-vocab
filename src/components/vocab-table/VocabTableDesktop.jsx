@@ -6,39 +6,39 @@ export default function VocabTableDesktop({
   onKanaChange,
 }) {
   return (
-    <table className="hidden md:table min-w-full border-collapse table-fixed">
+    <table className="vocab-data-table" aria-label="Bảng từ vựng">
       <colgroup>
-        <col style={{ width: "2%" }} />
-        <col style={{ width: "16%" }} />
-        <col style={{ width: "9%" }} />
-        <col style={{ width: "11%" }} />
-        <col style={{ width: "11%" }} />
-        <col style={{ width: "5%" }} />
-        <col style={{ width: "12%" }} />
-        <col style={{ width: "18%" }} />
-        <col style={{ width: "7%" }} />
-        <col style={{ width: "2%" }} />
+        <col className="vocab-col-number" />
+        <col className="vocab-col-kana" />
+        <col className="vocab-col-phonetic" />
+        <col className="vocab-col-kanji" />
+        <col className="vocab-col-han-viet" />
+        <col className="vocab-col-pos" />
+        <col className="vocab-col-english" />
+        <col />
+        <col className="vocab-col-media" />
+        <col className="vocab-col-media" />
       </colgroup>
 
-      <thead className="bg-gray-200 sticky top-0 z-10">
+      <thead>
         <tr>
           <Th>STT</Th>
-          <Th>Hira / Kata</Th>
-          <Th>Phiên Âm</Th>
+          <Th>Hiragana / Katakana</Th>
+          <Th>Phiên âm</Th>
           <Th>Kanji</Th>
           <Th>Hán Việt</Th>
           <Th>Từ loại</Th>
           <Th>Tiếng Anh</Th>
           <Th>Nghĩa</Th>
-          <Th>Hình Ảnh</Th>
-          <Th>🔊</Th>
+          <Th>Hình ảnh</Th>
+          <Th>Âm thanh</Th>
         </tr>
       </thead>
 
       <tbody>
         {rows.map((row, i) => (
           <VocabRowDesktop
-            key={i}
+            key={row._id ?? i}
             index={i}
             row={row}
             onChange={onChange}
@@ -52,7 +52,7 @@ export default function VocabTableDesktop({
 
 function Th({ children }) {
   return (
-    <th className="border px-2 py-3 text-left text-sm font-semibold">
+    <th scope="col">
       {children}
     </th>
   )

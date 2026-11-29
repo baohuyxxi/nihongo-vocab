@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react"
+import { memo, useEffect, useRef } from "react"
 
 import {
   TdAudio,
@@ -10,7 +10,7 @@ import {
 
 import { PART_OF_SPEECH } from "../../constants/partOfSpeech"
 
-export default function VocabRowDesktop({
+function VocabRowDesktop({
   index,
   row,
   onChange,
@@ -26,9 +26,7 @@ export default function VocabRowDesktop({
         meaningRef.current.scrollHeight + "px"
     }
   }, [row.meaning])
-  console.log(row)
   return (
-    
     <tr>
       {/* STT */}
       <TdCenter>
@@ -38,14 +36,13 @@ export default function VocabRowDesktop({
 
       {/* HIRA / KATA */}
       <TdJPInput
-        index={index}
         value={row.hiragana || row.katakana}
-        placeholder="ひら / カタ"
         onChange={(v) => onKanaChange(index, v)}
       />
 
       {/* PHIÊN ÂM */}
       <TdInput
+        label="Phiên âm"
         value={row.phoneticVi || ""}
         onChange={(v) =>
           onChange(
@@ -58,6 +55,8 @@ export default function VocabRowDesktop({
 
       {/* KANJI */}
       <TdInput
+        label="Kanji"
+        className="vocab-japanese"
         value={row.kanji || ""}
         onChange={(v) =>
           onChange(
@@ -70,6 +69,7 @@ export default function VocabRowDesktop({
 
       {/* HÁN VIỆT */}
       <TdInput
+        label="Hán Việt"
         value={row.hanViet || ""}
         onChange={(v) =>
           onChange(
@@ -81,15 +81,9 @@ export default function VocabRowDesktop({
       />
 
       {/* TỪ LOẠI */}
-      <td
-        className="
-          border
-          px-2
-          py-2
-          align-top
-        "
-      >
+      <td>
         <select
+          aria-label="Từ loại"
           value={row.partOfSpeech || ""}
           onChange={(e) =>
             onChange(
@@ -98,15 +92,7 @@ export default function VocabRowDesktop({
               e.target.value
             )
           }
-          className="
-            w-full
-            min-w-0
-            bg-transparent
-            outline-none
-            text-sm
-            cursor-pointer
-            focus:bg-blue-50
-          "
+          className="vocab-field vocab-pos"
         >
           <option value="">
             Chọn
@@ -127,6 +113,7 @@ export default function VocabRowDesktop({
 
       {/* TIẾNG ANH */}
       <TdInput
+        label="Tiếng Anh"
         value={row.english || ""}
         onChange={(v) =>
           onChange(
@@ -138,27 +125,12 @@ export default function VocabRowDesktop({
       />
 
       {/* NGHĨA */}
-      <td
-        className="
-          border
-          px-2
-          py-2
-          align-top
-        "
-      >
+      <td>
         <textarea
+          aria-label="Nghĩa"
           ref={meaningRef}
-          className="
-            w-full
-            resize-none
-            bg-transparent
-            outline-none
-            whitespace-pre-wrap
-            break-words
-            text-lg
-            leading-6
-            focus:bg-blue-50
-          "
+          className="vocab-field vocab-meaning"
+          rows={1}
           value={row.meaning || ""}
           onChange={(e) =>
             onChange(
@@ -187,3 +159,4 @@ export default function VocabRowDesktop({
     </tr>
   )
 }
+export default memo(VocabRowDesktop)

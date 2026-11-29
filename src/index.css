@@ -434,3 +434,14 @@ svg {
   color: var(--flashcard-japanese);
   border-color: var(--flashcard-control-border);
 }
+
+.flashcard-speaker {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .flashcard-control.flashcard-speaker:hover:not(:disabled) {
+    background-color: var(--flashcard-control-hover);
+  }
+}

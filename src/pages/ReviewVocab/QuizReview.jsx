@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import JapaneseRubyText from "../../components/JapaneseRubyText";
+import JapaneseSpeechButton from "../../components/JapaneseSpeechButton";
 
 import { STORAGE_KEY, createSessionKey, readSavedProgress } from "../../utils/quizProgress";
 const FEEDBACK_DELAY = 950;
@@ -577,6 +578,9 @@ export default function QuizReview({
             />
           )}
         </div>
+
+        {q.direction === "jp_vi" && <JapaneseSpeechButton text={q.hiragana || q.question}
+          label="Nghe câu hỏi tiếng Nhật" className="absolute right-2 top-2 text-slate-700" />}
 
         {showResult && q.direction === "jp_vi" && (
           <div className="pointer-events-none absolute bottom-2 left-2 z-10 max-w-[calc(100%-8rem)] rounded-full bg-white/95 px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm sm:bottom-3 sm:left-3 sm:text-sm">

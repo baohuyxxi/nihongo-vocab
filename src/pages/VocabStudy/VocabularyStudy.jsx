@@ -16,9 +16,10 @@ import {
   bulkSaveVocab
 } from "../../services/vocab.service"
 
-import { speakJP } from "../../utils/speak"
+import useJapaneseSpeech from "../../tts/useJapaneseSpeech"
 
 export default function VocabularyStudy() {
+  const { speak } = useJapaneseSpeech()
 
   const [searchParams] = useSearchParams()
   const vocabId = Number(searchParams.get("vocabId")) || 1
@@ -42,7 +43,7 @@ export default function VocabularyStudy() {
       if (e.key === "ArrowLeft") prev()
 
       if (e.key === "3") {
-        speakJP(editData.hiragana || editData.katakana, 1)
+        speak(editData.hiragana || editData.katakana)
       }
     }
 
@@ -51,7 +52,7 @@ export default function VocabularyStudy() {
     return () =>
       window.removeEventListener("keydown", handleKey)
 
-  }, [index, editData])
+  }, [index, editData, speak])
 
   const loadData = async () => {
 
@@ -163,7 +164,7 @@ export default function VocabularyStudy() {
 
           <button
             onClick={() =>
-              speakJP(editData.hiragana || editData.katakana, 1)
+              speak(editData.hiragana || editData.katakana)
             }
             className="absolute top-4 right-4 bg-white shadow-md p-3 rounded-full"
           >
@@ -190,7 +191,7 @@ export default function VocabularyStudy() {
 
           <div
             onClick={() =>
-              speakJP(editData.hiragana || editData.katakana, 1)
+              speak(editData.hiragana || editData.katakana)
             }
             className="text-5xl font-bold cursor-pointer"
           >

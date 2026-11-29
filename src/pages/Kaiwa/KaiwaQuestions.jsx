@@ -2,13 +2,13 @@ import { useEffect, useState } from "react";
 import { Outlet } from "react-router-dom";
 import { readStored, writeStored } from "./kaiwaState";
 import useKaiwaPractice from "./useKaiwaPractice";
-import useKaiwaVoiceConfig from "./useKaiwaVoiceConfig";
+import { useJapaneseTts } from "../../tts/JapaneseTtsContext";
 
 const key = "kaiwa.questions.v2";
 
 export default function KaiwaQuestions() {
   const practice = useKaiwaPractice();
-  const voice = useKaiwaVoiceConfig();
+  const voice = useJapaneseTts();
   const [config, setConfig] = useState(() => {
     const { lessons, startLesson = null, endLesson = null, limit = "10", shuffle = true, autoplay = false } =
       readStored(localStorage, key) ?? {};

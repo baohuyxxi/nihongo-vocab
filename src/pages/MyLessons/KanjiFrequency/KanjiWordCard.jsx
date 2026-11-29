@@ -1,6 +1,7 @@
 import {
     getPartOfSpeechLabel
 } from "../../../utils/partOfSpeechMap"
+import JapaneseSpeechButton from "../../../components/JapaneseSpeechButton"
 
 export default function KanjiWordCard({
     item,
@@ -43,13 +44,14 @@ export default function KanjiWordCard({
 
                     <div
                         className="
-                            text-xl
+                            flex items-center gap-2 text-xl
                             font-bold
                             text-gray-900
                             break-words
                         "
                     >
-                        {item.kanji}
+                        <span>{item.kanji}</span>
+                        <JapaneseSpeechButton text={item.hiragana || item.kanji} />
                     </div>
 
                     <div

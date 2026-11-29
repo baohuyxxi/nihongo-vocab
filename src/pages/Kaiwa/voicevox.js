@@ -1,17 +1,17 @@
+// Legacy VOICEVOX integration, retained outside the active playback path.
+import { requestSpeechEngine, resolveLocalEngineUrl } from "../../tts/localSpeechEngine.js";
+
 const loopbackUrl = "http://127.0.0.1:50021";
 const cache = new Map();
 const maxEntries = 40;
 
-export function resolveVoicevoxUrl(value, location, dev) {
-  const configured = value?.trim();
-  const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(location?.hostname);
-  return (configured || (dev && loopback ? loopbackUrl : "")).replace(/\/+$/, "");
+export function resolveVoicevoxUrl(value, location) {
+  return resolveLocalEngineUrl(value, location, loopbackUrl);
 }
 
 const engine = resolveVoicevoxUrl(
   import.meta.env?.VITE_VOICEVOX_URL,
   globalThis.location,
-  import.meta.env?.DEV,
 ) || (import.meta.env ? "" : loopbackUrl);
 
 export const voicevoxUrl = engine;
@@ -33,39 +33,8 @@ function endpoint() {
   return engine;
 }
 
-async function request(path, signal, read, options, timeoutMs = 8000) {
-  const base = endpoint();
-  const route = path.split("?")[0];
-  const controller = new AbortController();
-  const abort = () => controller.abort();
-  if (signal.aborted) abort();
-  signal.addEventListener("abort", abort, { once: true });
-  const timeout = setTimeout(abort, timeoutMs);
-  try {
-    let response;
-    try {
-      response = await fetch(base + path, { ...options, signal: controller.signal });
-    } catch (error) {
-      if (controller.signal.aborted) throw error;
-      throw new Error("Không kết nối được " + route + ". Kiểm tra Engine, mạng và CORS.");
-    }
-    if (!response.ok) throw new Error(route + " trả về HTTP " + response.status + ".");
-    try {
-      const value = await read(response);
-      if (controller.signal.aborted) throw new DOMException("Request aborted", "AbortError");
-      return value;
-    } catch (error) {
-      if (controller.signal.aborted) throw error;
-      throw new Error("Dữ liệu từ " + route + " không hợp lệ.");
-    }
-  } catch (error) {
-    if (signal.aborted) throw error;
-    if (controller.signal.aborted) throw new Error("VOICEVOX hết thời gian chờ tại " + route + ".");
-    throw error;
-  } finally {
-    signal.removeEventListener("abort", abort);
-    clearTimeout(timeout);
-  }
+function request(...args) {
+  return requestSpeechEngine(endpoint(), "VOICEVOX", ...args);
 }
 
 export async function loadSpeakers(signal) {
@@ -76,11 +45,11 @@ export async function loadSpeakers(signal) {
   }
   return {
     version,
-    speakers: speakers.filter((speaker) => Array.isArray(speaker?.styles)).map((speaker) => ({
+    speakers: speakers.filter((speaker) => speaker?.speaker_uuid && speaker.name && Array.isArray(speaker.styles)).map((speaker) => ({
       id: speaker.speaker_uuid,
       name: speaker.name,
-      styles: speaker.styles.filter(({ type, id }) =>
-        (!type || type === "talk") && Number.isInteger(id)),
+      styles: speaker.styles.filter((style) =>
+        style?.name && (!style.type || style.type === "talk") && Number.isInteger(style.id)),
     })).filter(({ styles }) => styles.length),
   };
 }

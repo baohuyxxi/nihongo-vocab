@@ -7,13 +7,14 @@ import {
     GripVertical,
 } from "lucide-react"
 
-import { speakJP } from "../../../utils/speak"
+import useJapaneseSpeech from "../../../tts/useJapaneseSpeech"
 
 export default function
     VocabularyDraggable({
         vocab,
         compact = false,
     }) {
+    const { speak } = useJapaneseSpeech()
 
     const {
         attributes,
@@ -148,7 +149,7 @@ export default function
 
                             e.stopPropagation()
 
-                            speakJP(
+                            speak(
                                 vocab.kanji ||
                                 vocab.hiragana
                             )
