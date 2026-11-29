@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   completePractice, createPractice, getPractice, isInvalidPractice, kaiwaError, kaiwaStatus, saveAssessment,
 } from "../../services/kaiwaApi";
-import { isExpired, savedPractice, writeStored } from "./kaiwaState";
+import { isExpired, nextUnassessedIndex, savedPractice, writeStored } from "./kaiwaState";
 
 const EXPIRED = "Phiên luyện tập đã hết hạn hoặc không còn hợp lệ. Bạn có thể bắt đầu phiên mới.";
 const STORED_WARNING = "Không lưu được phiên trong tab này. Hãy hoàn thành trước khi tải lại.";
@@ -166,9 +166,8 @@ export default function useKaiwaPractice() {
       setSession(updated);
       const answered = new Set(updated.answers.map((answer) => answer.questionId));
       const ids = order.length ? order : updated.questionIds;
-      const later = ids.findIndex((id, i) => i > index && !answered.has(id));
-      const first = ids.findIndex((id) => !answered.has(id));
-      if (first >= 0) navigate(later >= 0 ? later : first);
+      const next = nextUnassessedIndex(ids, answered, ids.indexOf(questionId));
+      if (next >= 0) navigate(next);
     });
   }
 

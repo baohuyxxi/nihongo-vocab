@@ -14,7 +14,7 @@ export default function QuestionResultPage() {
   const counts = {
     "Tổng số câu": session.questions.length,
     "Đã tự đánh giá": session.answers.length,
-    "Đã trả lời được": known,
+    "Đã đọc được": known,
     "Cần luyện lại": retry,
   };
   return <section className={panel}>
