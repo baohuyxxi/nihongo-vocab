@@ -16,6 +16,8 @@ export const listDialogues = (params, signal) => data(api.get("/kaiwa/dialogues"
 export const getDialogue = (id, signal) =>
   data(api.get(`/kaiwa/dialogues/${encodeURIComponent(id)}`, { signal }));
 export const listQuestions = (params, signal) => data(api.get("/kaiwa/questions", { params, signal }));
+export const getQuestionStats = (textbook, signal) =>
+  data(api.get("/kaiwa/questions/stats", { params: { textbook }, signal }));
 export const createPractice = (body, signal) => data(api.post(sessions, body, { signal }));
 export const getPractice = ({ sessionId, token }, signal) =>
   data(api.get(practice(sessionId), auth(token, signal)));

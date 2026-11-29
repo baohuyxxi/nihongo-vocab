@@ -7,6 +7,7 @@ export const speakJP = (text, rate = 1, voice, events) => {
   utterance.rate = rate; // 0.7 = chậm, 1 = nhanh
   utterance.pitch = 1;
   if (events) {
+    utterance.onstart = events.onStart ?? null;
     utterance.onend = events.onEnd;
     utterance.onerror = events.onError;
   }
