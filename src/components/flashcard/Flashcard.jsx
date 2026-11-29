@@ -1,13 +1,5 @@
 import FlashcardFront from "./FlashcardFront"
 import FlashcardBack from "./FlashcardBack"
-import { useEffect } from "react"
-
-const getJapaneseText = (value) => {
-    if (!value) return ""
-    if (typeof value === "string") return value
-    return value.hiragana || value.jp || value.word || ""
-}
-
 export default function Flashcard({
     front,
     back,
@@ -16,49 +8,12 @@ export default function Flashcard({
     onSpeak,
     touchHandlers,
     direction,
-    index,
-    onExposeJP,
+    listening = false,
     kanji,
     hiragana,
     hanViet,
     showFurigana = true,
 }) {
-    const getJPText = () => {
-        if (direction === "jp_vi" && !showAnswer) {
-            return front || ""
-        }
-
-        if ((direction === "vi_jp" || direction === "kanji" || direction === "image") && showAnswer) {
-            return getJapaneseText(back)
-        }
-
-        return null
-    }
-
-
-    // =========================
-    // EXPOSE CURRENT JP
-    // =========================
-
-    useEffect(() => {
-
-        const text = getJPText()
-
-        onExposeJP?.(text)
-
-    }, [
-        direction,
-        showAnswer,
-        front,
-        back,
-        onExposeJP,
-    ])
-
-
-    // =========================
-    // FRONT TEXT
-    // =========================
-
     const frontText =
         direction === "image"
             ? front?.value
@@ -116,6 +71,8 @@ export default function Flashcard({
 
                 <FlashcardFront
                     text={frontText}
+                    hidden={showAnswer}
+                    listening={listening}
                     kanji={kanji}
                     hiragana={hiragana}
                     showFurigana={showFurigana}
@@ -142,6 +99,7 @@ export default function Flashcard({
 
                 <FlashcardBack
                     back={back}
+                    hidden={!showAnswer}
                     kanji={kanji}
                     hanViet={hanViet}
                     hiragana={hiragana}

@@ -29,6 +29,7 @@ const capitalizeFirst = (value) => {
 
 export default function FlashcardBack({
     back,
+    hidden = false,
     onSpeak,
     isJP,
     isKanji,
@@ -52,6 +53,7 @@ export default function FlashcardBack({
 
     return (
         <div
+            inert={hidden}
             className="
   absolute inset-0
   flex flex-col
@@ -110,6 +112,7 @@ export default function FlashcardBack({
                             kanji={kanji}
                             hiragana={hiragana}
                             showFurigana={showFurigana}
+                            fitJapanese
                             autoPlay={false}
                             onSpeak={onSpeak}
                         />

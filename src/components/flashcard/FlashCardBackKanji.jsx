@@ -150,7 +150,7 @@ export default function FlashCardBackKanji({
           {japaneseText}
         </span>
 
-        {japaneseText && (
+        {onSpeak && (
           <button
             type="button"
             onClick={(event) => {

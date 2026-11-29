@@ -1,5 +1,7 @@
 import {
   useEffect,
+  useLayoutEffect,
+  useRef,
   useState,
   useCallback,
 } from "react"
@@ -32,6 +34,9 @@ import useFlashcardKeyboard
   from "../../components/flashcard/useFlashcardKeyboard"
 
 
+import { speakJP } from "../../utils/speak"
+import { resolveFlashcardSpeech } from "../../utils/flashcardSpeech"
+
 const FLASHCARD_PROGRESS_KEY =
   "flashcardProgress"
 
@@ -47,13 +52,13 @@ export default function FlashcardReview({
 }) {
   const storageKey = progressKey || FLASHCARD_PROGRESS_KEY
 
-  const savedProgress = (() => {
+  const [savedProgress] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem(storageKey) || "null")
     } catch {
       return null
     }
-  })()
+  })
 
   const [list, setList] = useState(
     Array.isArray(savedProgress?.list) && savedProgress.list.length > 0
@@ -68,7 +73,9 @@ export default function FlashcardReview({
   const [showAnswer, setShowAnswer] = useState(Boolean(savedProgress?.showAnswer))
   const [autoFlip, setAutoFlip] = useState(false)
   const [flipDelay, setFlipDelay] = useState(4000)
-  const [currentJP, setCurrentJP] = useState(null)
+  const [listening, setListening] = useState(savedProgress?.listening === true)
+  const [repeatTransition, setRepeatTransition] = useState(0)
+  const utterance = useRef(null)
   const [processing, setProcessing] = useState(false)
   const [repeatMap, setRepeatMap] = useState(savedProgress?.repeatMap || {})
   const [startTime, setStartTime] = useState(savedProgress?.startTime || Date.now())
@@ -99,6 +106,8 @@ export default function FlashcardReview({
 
   const card = list[index] || null
   const finished = list.length === 0
+  const listeningCard = listening && card?.direction === "jp_vi"
+  const speechText = resolveFlashcardSpeech(card)
 
   useEffect(() => {
     if (finished) return
@@ -112,9 +121,10 @@ export default function FlashcardReview({
         showAnswer,
         startTime,
         totalTime,
+        listening,
       }),
     )
-  }, [list, index, repeatMap, showAnswer, startTime, totalTime, finished, storageKey])
+  }, [list, index, repeatMap, showAnswer, startTime, totalTime, finished, storageKey, listening])
 
 
   /* ======================
@@ -244,6 +254,7 @@ export default function FlashcardReview({
         return [...next, current]
       })
       setShowAnswer(false)
+      setRepeatTransition((value) => value + 1)
     } catch (error) {
       console.error("Flashcard markUnknown failed:", error)
     } finally {
@@ -256,28 +267,29 @@ export default function FlashcardReview({
       SPEAK
   ====================== */
 
-  const speak = (text) => {
+  const stopSpeech = useCallback(() => {
+    if (!utterance.current) return
+    utterance.current = null
+    window.speechSynthesis?.cancel()
+  }, [])
 
-    if (!text) {
-      return
+  const speak = useCallback(() => {
+    if (!speechText) return
+    const voices = window.speechSynthesis?.getVoices?.() ?? []
+    const japanese = voices.filter(({ lang }) => /^ja(?:[-_]|$)/i.test(lang))
+    const voice = japanese.find((item) => item.default) ?? japanese[0]
+    utterance.current = speakJP(speechText, 1, voice)
+  }, [speechText])
+
+  useLayoutEffect(() => {
+    if (!listeningCard) return stopSpeech
+    // Defer so StrictMode can clean up its first setup before any speech is queued.
+    const timer = setTimeout(speak, 0)
+    return () => {
+      clearTimeout(timer)
+      stopSpeech()
     }
-
-
-    const u =
-      new SpeechSynthesisUtterance(
-        text
-      )
-
-
-    u.lang =
-      "ja-JP"
-
-
-    speechSynthesis.cancel()
-
-    speechSynthesis.speak(u)
-
-  }
+  }, [card, index, repeatTransition, listeningCard, speak, stopSpeech])
 
 
   /* ======================
@@ -299,9 +311,7 @@ export default function FlashcardReview({
 
     markUnknown,
 
-    speak,
-
-    currentJP,
+    speak: card?.direction === "jp_vi" || showAnswer ? speak : undefined,
 
   })
 
@@ -313,6 +323,7 @@ export default function FlashcardReview({
   useEffect(() => {
 
     if (
+      listeningCard ||
       !autoFlip ||
       showAnswer ||
       finished
@@ -337,6 +348,7 @@ export default function FlashcardReview({
   }, [
     index,
     autoFlip,
+    listeningCard,
     flipDelay,
     showAnswer,
     finished,
@@ -462,6 +474,8 @@ export default function FlashcardReview({
               totalTime:
                 null,
 
+              listening,
+
             })
 
           )
@@ -528,13 +542,12 @@ export default function FlashcardReview({
           back={card.back}
           showAnswer={showAnswer}
           onFlip={() => setShowAnswer((s) => !s)}
-          onSpeak={speak}
+          onSpeak={speechText ? speak : undefined}
+          listening={listeningCard}
           touchHandlers={touchHandlers}
           direction={card.direction}
-          index={index}
-          onExposeJP={setCurrentJP}
           kanji={card.kanji}
-          hiragana={card.hiragana}
+          hiragana={card.hiragana ?? card.back?.hiragana}
           hanViet={card.hanViet}
           showFurigana={showFurigana}
         />
@@ -556,6 +569,11 @@ export default function FlashcardReview({
           setFlipDelay={setFlipDelay}
           showFurigana={showFurigana}
           setShowFurigana={setShowFurigana}
+          listening={listening}
+          setListening={(enabled) => {
+            setListening(enabled)
+            if (enabled && card.direction === "jp_vi") setShowAnswer(false)
+          }}
           hasJpVi={cards.some((item) => item?.direction === "jp_vi")}
         />
       </div>

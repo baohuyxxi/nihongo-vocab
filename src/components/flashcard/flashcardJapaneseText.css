@@ -1,0 +1,33 @@
+.flashcard-jp-fit {
+  position: relative;
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  place-items: center;
+  font-size: clamp(2.5rem, 8vw, 5.5rem);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+.flashcard-jp-ruler {
+  position: absolute;
+  inset-inline-start: 0;
+  width: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.flashcard-jp-measure {
+  display: inline-block;
+  width: max-content;
+}
+
+.flashcard-jp-fit .flashcard-jp-word {
+  display: inline-block;
+  white-space: nowrap;
+  padding-block: .55em .1em;
+  font-weight: 400;
+  letter-spacing: .015em;
+  line-height: 1.2;
+}
