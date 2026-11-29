@@ -8,7 +8,7 @@ import {
 } from "react";
 import JapaneseRubyText from "../../components/JapaneseRubyText";
 
-const STORAGE_KEY = "quizReviewProgress_v2";
+import { STORAGE_KEY, createSessionKey, readSavedProgress } from "../../utils/quizProgress";
 const FEEDBACK_DELAY = 950;
 
 /* =========================================
@@ -54,43 +54,6 @@ const formatText = (
   return isVietnamese(direction, isQuestion)
     ? capitalizeVietnamese(value)
     : value;
-};
-
-const getQuestionIdentity = (q, index) =>
-  [
-    String(q?.id ?? index),
-    String(q?.direction ?? ""),
-    JSON.stringify(q?.question ?? ""),
-    String(q?.correct ?? ""),
-    JSON.stringify(q?.choices ?? []),
-  ].join("|");
-
-const createSessionKey = (questions) =>
-  JSON.stringify(
-    questions.map((q, index) =>
-      getQuestionIdentity(q, index)
-    )
-  );
-
-const readSavedProgress = (sessionKey) => {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-
-    if (!raw) return null;
-
-    const saved = JSON.parse(raw);
-
-    if (
-      saved?.sessionKey !== sessionKey ||
-      !Array.isArray(saved.history)
-    ) {
-      return null;
-    }
-
-    return saved;
-  } catch {
-    return null;
-  }
 };
 
 const createInitialState = (

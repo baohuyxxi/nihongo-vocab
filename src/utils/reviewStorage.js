@@ -230,3 +230,8 @@ export const clearFlashcardProgress = () => {
 export const clearN3FlashcardProgress = () => {
   localStorage.removeItem(N3_FLASHCARD_PROGRESS_KEY)
 }
+
+export const reviewResumeState = (snapshot, resumeN3Kanji) => ({
+  resumeN3Kanji,
+  resumeExamId: snapshot?.examSessionId,
+});
