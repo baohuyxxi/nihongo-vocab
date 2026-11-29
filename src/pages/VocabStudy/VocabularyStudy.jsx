@@ -9,6 +9,7 @@ import {
 
 import ImageUpload from "../../components/ImageUpload"
 import Field from "./Field"
+import JapaneseRubyText from "../../components/JapaneseRubyText"
 
 import {
   getVocabByLesson,
@@ -225,7 +226,8 @@ export default function VocabularyStudy() {
           ) : (
             editData.kanji && (
               <div className="text-3xl font-semibold">
-                {editData.kanji}
+                <JapaneseRubyText kanji={editData.kanji} hiragana={editData.hiragana || editData.katakana}
+                  showFurigana={searchParams.get("furigana") === "1"} />
               </div>
             )
           )}

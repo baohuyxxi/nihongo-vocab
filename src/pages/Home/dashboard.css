@@ -1,0 +1,87 @@
+.dashboard-card,
+.dashboard-banner {
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border-secondary);
+  background-color: var(--color-surface);
+}
+
+.dashboard-banner {
+  background-image: linear-gradient(110deg, rgba(37, 99, 235, .10), rgba(13, 148, 136, .07));
+}
+
+.dashboard-kanji {
+  position: absolute;
+  z-index: -1;
+  inset: auto 3% -0.25em auto;
+  font-size: clamp(8rem, 26vw, 15rem);
+  line-height: 1;
+  font-weight: 700;
+  opacity: .07;
+  user-select: none;
+}
+
+.dashboard-link-grid,
+.dashboard-book-grid,
+.dashboard-stat-grid {
+  display: grid;
+  gap: .75rem;
+}
+
+.dashboard-link-grid,
+.dashboard-book-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.75rem), 1fr));
+}
+
+.dashboard-stat-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+}
+
+.dashboard-action {
+  transition: background-color .15s, border-color .15s;
+}
+
+.dashboard-action:hover {
+  background-color: var(--color-background-secondary);
+  border-color: var(--color-focus-ring);
+}
+
+.dashboard-action:active {
+  background-color: var(--color-surface-elevated);
+}
+
+.learning-dashboard [data-tone="blue"] { --tone: 37, 99, 235; }
+.learning-dashboard [data-tone="green"] { --tone: 13, 148, 136; }
+.learning-dashboard [data-tone="violet"] { --tone: 124, 58, 237; }
+
+.dashboard-icon,
+.dashboard-cover {
+  background: rgba(var(--tone), .13);
+  color: rgb(var(--tone));
+}
+
+[data-theme="dark"] .learning-dashboard [data-tone="blue"] { --tone: 147, 197, 253; }
+[data-theme="dark"] .learning-dashboard [data-tone="green"] { --tone: 94, 234, 212; }
+[data-theme="dark"] .learning-dashboard [data-tone="violet"] { --tone: 196, 181, 253; }
+
+.dashboard-icon {
+  display: grid;
+  min-width: 2.5rem;
+  height: 2.5rem;
+  place-items: center;
+  border-radius: .65rem;
+}
+
+.dashboard-cover {
+  display: grid;
+  min-height: 5rem;
+  padding: .75rem;
+  place-items: center;
+  text-align: center;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: .08em;
+}
+
+.dashboard-chart-track {
+  background-color: var(--color-background-secondary);
+}

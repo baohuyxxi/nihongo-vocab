@@ -43,7 +43,8 @@ export function createExamAttempt(examSessionId, durationMinutes, startedAt = Da
 }
 
 export const getExamKey = (id) => `typingExam:${id}`;
-const getExamSnapshotKey = (id) => `typingExamSnapshot:${id}`;
+export const EXAM_SNAPSHOT_PREFIX = "typingExamSnapshot:";
+const getExamSnapshotKey = (id) => EXAM_SNAPSHOT_PREFIX + id;
 
 export function saveExamSnapshot(snapshot, storage = localStorage) {
   const id = snapshot.session.exam.examSessionId;

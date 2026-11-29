@@ -1,4 +1,4 @@
-import { useNavigate }
+import { useNavigate, useSearchParams }
   from "react-router-dom"
 
 import ReviewConfig
@@ -16,16 +16,23 @@ import {
   clearN3FlashcardProgress,
   getReviewSession,
   getN3ReviewSession,
+  reviewResumeState,
 } from "../../utils/reviewStorage"
 
 
 export default function ReviewVocabPage() {
+  const [params] = useSearchParams();
+  const preset = params.get("preset");
+  return <ReviewConfigScreen key={preset ?? ""} preset={preset} />;
+}
+
+function ReviewConfigScreen({ preset }) {
 
   const navigate =
     useNavigate()
 
   const review =
-    useReviewConfig()
+    useReviewConfig(preset)
 
   const sessionConfig = resolveExamConfig(review.config)
   const activeN3Source = sessionConfig.n3Source ?? null
@@ -72,10 +79,7 @@ export default function ReviewVocabPage() {
 
   const onContinue = () => {
     navigate("/review-session", {
-      state: {
-        resumeN3Kanji: activeN3Source === "sou-matome-kanji",
-        resumeExamId: savedSession?.examSessionId,
-      },
+      state: reviewResumeState(savedSession, activeN3Source === "sou-matome-kanji"),
     })
   }
 

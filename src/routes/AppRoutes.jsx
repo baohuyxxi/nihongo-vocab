@@ -3,6 +3,7 @@ import { Routes, Route } from "react-router-dom";
 
 // Lazy load pages
 const Home = lazy(() => import("../pages/Home"));
+const MinnaPage = lazy(() => import("../pages/Home/MinnaPage"));
 const Lesson = lazy(() => import("../pages/Lesson"));
 const Review = lazy(() => import("../pages/Review"));
 const ReviewVocabPage = lazy(() => import("../pages/ReviewVocab/ReviewVocabPage"));
@@ -46,6 +47,9 @@ export default function AppRoutes() {
         }
       />
 
+      <Route path="/textbooks/minna" element={
+        <Suspense fallback={<div>Đang tải…</div>}><MinnaPage /></Suspense>
+      } />
       <Route
         path="/lesson/:lessonNumber"
         element={
