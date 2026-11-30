@@ -64,9 +64,16 @@ function QuestionCard({ item, onAssess, saving, voice, autoplay }) {
   return <>
     <section className={panel} aria-labelledby="kaiwa-question-title">
       <h2 id="kaiwa-question-title" className="text-lg font-semibold">Câu hỏi</h2>
-      <ShadowingPlayer targetId={item._id} text={question} {...player} />
-      <button type="button" className={button} aria-expanded={showQuestion} aria-controls="kaiwa-question-content"
-        onClick={() => setShowQuestion((value) => !value)}>{showQuestion ? "Ẩn câu hỏi" : "Hiện câu hỏi"}</button>
+      <ShadowingPlayer targetId={item._id} text={question} {...player} renderBelow={(transcript) =>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-2">
+          <button type="button" className={button} aria-expanded={showQuestion} aria-controls="kaiwa-question-content"
+            onClick={() => setShowQuestion((value) => !value)}>{showQuestion ? "Ẩn câu hỏi" : "Hiện câu hỏi"}</button>
+          {transcript && <p className="min-w-0 basis-full break-words sm:flex-1">
+            <span className="theme-muted mr-2 text-sm">Bạn đã đọc</span>
+            <span lang="ja" className="text-lg">{transcript}</span>
+          </p>}
+        </div>
+      } />
       <div id="kaiwa-question-content" hidden={!showQuestion} className="space-y-1">
         {showQuestion && <>
           <Japanese text={question.jp} reading={question.hiragana || question.reading} showReading />
