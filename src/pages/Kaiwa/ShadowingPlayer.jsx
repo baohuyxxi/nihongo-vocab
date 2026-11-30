@@ -11,7 +11,7 @@ function Waveform({ active }) {
   </div>;
 }
 
-export default function ShadowingPlayer({ targetId, text, voice, audio, beforePlay, beforeListen, disabled, compact }) {
+export default function ShadowingPlayer({ targetId, text, voice, audio, beforePlay, beforeListen, disabled, compact, renderBelow }) {
   const recognition = useKaiwaRecognition();
   const { phase, supported, secure, transcript, error } = recognition;
   const isTarget = audio.activeId === targetId;
@@ -76,5 +76,6 @@ export default function ShadowingPlayer({ targetId, text, voice, audio, beforePl
       <p role="status" className="theme-muted text-sm">Nhấn phát để nghe.</p>}
     {!compact && !voice.loading && !voice.selected &&
       <Link className={button} to="/settings">Chọn giọng đọc</Link>}
+    {renderBelow?.(transcript)}
   </div>;
 }
