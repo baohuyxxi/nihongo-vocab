@@ -9,6 +9,7 @@ export default function VietnameseTextAutoFit({
   text,
   aboveText = "",
   aboveItalic = true,
+  reading = "",
 
   maxLines = 4,
 
@@ -86,6 +87,7 @@ export default function VietnameseTextAutoFit({
   }, [
     text,
     aboveText,
+    reading,
     maxLines,
     maxFont,
     minFont,
@@ -94,7 +96,7 @@ export default function VietnameseTextAutoFit({
     step,
   ]);
 
-  if (!text && !aboveText) return null;
+  if (!text && !aboveText && !reading) return null;
 
   return (
     <div
@@ -126,6 +128,12 @@ export default function VietnameseTextAutoFit({
           font-normal
         "
       >
+        {reading && (
+          <div lang="ja" className="w-full text-[0.55em]">
+            {reading}
+          </div>
+        )}
+
         {aboveText && (
           <div
             className={`

@@ -100,6 +100,8 @@ export default function Flashcard({
                 <FlashcardBack
                     back={back}
                     hidden={!showAnswer}
+                    listening={listening}
+                    front={frontText}
                     kanji={kanji}
                     hanViet={hanViet}
                     hiragana={hiragana}

@@ -1,4 +1,5 @@
 
+import { toHiragana } from "wanakana";
 import JapaneseTextWithAudio from "../JapaneseTextWithAudio";
 import VietnameseTextAutoFit from "../VietnameseTextAutoFit";
 
@@ -29,6 +30,8 @@ const capitalizeFirst = (value) => {
 
 export default function FlashcardBack({
     back,
+    front,
+    listening = false,
     hidden = false,
     onSpeak,
     isJP,
@@ -50,6 +53,12 @@ export default function FlashcardBack({
     const meaning = isValidText(back)
         ? capitalizeFirst(back)
         : "";
+
+    const reading = listening && [hiragana, front].find((value) =>
+        typeof value === "string" &&
+        /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(value) &&
+        !/[\p{Script=Han}\p{Script=Latin}]/u.test(value)
+    );
 
     return (
         <div
@@ -128,6 +137,7 @@ export default function FlashcardBack({
                             hasKanji ? hanVietText : ""
                         }
                         aboveItalic={true}
+                        reading={reading ? toHiragana(reading.trim(), { passRomaji: true }) : ""}
                         maxLines={4}
                         maxFont={68}
                         mobileMaxFont={26}
