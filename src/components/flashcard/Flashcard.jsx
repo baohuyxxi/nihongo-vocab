@@ -9,6 +9,7 @@ export default function Flashcard({
     touchHandlers,
     direction,
     listening = false,
+    listeningReading = "",
     kanji,
     hiragana,
     hanViet,
@@ -100,8 +101,8 @@ export default function Flashcard({
                 <FlashcardBack
                     back={back}
                     hidden={!showAnswer}
-                    listening={listening}
                     front={frontText}
+                    listeningReading={listeningReading}
                     kanji={kanji}
                     hanViet={hanViet}
                     hiragana={hiragana}
