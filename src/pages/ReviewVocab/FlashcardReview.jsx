@@ -534,6 +534,7 @@ export default function FlashcardReview({
           onFlip={() => setShowAnswer((s) => !s)}
           onSpeak={speechText ? speak : undefined}
           listening={listeningCard}
+          listeningReading={listeningCard ? speechText : ""}
           touchHandlers={touchHandlers}
           direction={card.direction}
           kanji={card.kanji}
