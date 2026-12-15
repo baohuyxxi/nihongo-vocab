@@ -27,6 +27,13 @@ export const getReviewSession = (params) => {
   return api.get("/vocab/review-session", { params })
 }
 
+export const getCurriculumStats = (params, config = {}) => {
+  return api.get("/vocab/curriculum/stats", { ...config, params })
+}
+
+export const createCurriculumReviewSession = (payload) => {
+  return api.post("/vocab/review-session", payload)
+}
 
 export const getVocabByLesson = (lesson) => {
   return api.get(`/vocab/lesson/${lesson}`);

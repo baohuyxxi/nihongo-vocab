@@ -20,9 +20,16 @@ export default function ReviewConfig({
   selectedKanjiPairs,
   setSelectedKanjiPairs,
 
-  n3Source,
+  n3Tab, setN3Tab, yasashiPairs, setYasashiPairs,
   setN3Source,
   sessionN3Source,
+  isYasashi,
+  yasashiVocabCount,
+  yasashiStatsLoading,
+  yasashiStatsError,
+  yasashiProgress,
+  canStart,
+  isStarting,
 
   selectedPartsOfSpeech,
   setSelectedPartsOfSpeech,
@@ -84,6 +91,7 @@ export default function ReviewConfig({
           reviewLimit={reviewLimit}
           setReviewLimit={setReviewLimit}
           n3Source={sessionN3Source}
+          progressData={isYasashi ? yasashiProgress : undefined}
           showFurigana={showFurigana}
           setShowFurigana={setShowFurigana}
         />
@@ -101,7 +109,13 @@ export default function ReviewConfig({
           setSelectedN3Topics={setSelectedN3Topics}
           selectedKanjiPairs={selectedKanjiPairs}
           setSelectedKanjiPairs={setSelectedKanjiPairs}
-          n3Source={n3Source}
+          n3Tab={n3Tab}
+          setN3Tab={setN3Tab}
+          yasashiPairs={yasashiPairs}
+          setYasashiPairs={setYasashiPairs}
+          yasashiVocabCount={yasashiVocabCount}
+          yasashiStatsLoading={yasashiStatsLoading}
+          yasashiStatsError={yasashiStatsError}
           setN3Source={setN3Source}
           curriculumTab={curriculumTab}
           setCurriculumTab={setCurriculumTab}
@@ -154,6 +168,7 @@ export default function ReviewConfig({
         <button
           type="button"
           onClick={onStart}
+          disabled={!canStart || isStarting}
           className="
             inline-flex
             items-center
@@ -168,7 +183,7 @@ export default function ReviewConfig({
             text-sm
             sm:text-base
             font-semibold
-            hover:bg-blue-700
+            hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed
             w-full
             sm:w-auto
           "

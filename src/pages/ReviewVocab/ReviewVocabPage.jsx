@@ -12,12 +12,18 @@ import { resolveExamConfig } from "../../utils/typingExam"
 import {
   clearReviewSession,
   clearN3ReviewSession,
+  clearYasashiReviewProgress,
+  clearYasashiReviewSession,
   clearFlashcardProgress,
   clearN3FlashcardProgress,
   getReviewSession,
   getN3ReviewSession,
+  getYasashiReviewSession,
+  isYasashiReviewSessionResumable,
   reviewResumeState,
 } from "../../utils/reviewStorage"
+import { readExamSnapshot } from "../../utils/typingExam"
+import { useState } from "react"
 
 
 export default function ReviewVocabPage() {
@@ -36,17 +42,31 @@ function ReviewConfigScreen({ preset }) {
 
   const sessionConfig = resolveExamConfig(review.config)
   const activeN3Source = sessionConfig.n3Source ?? null
+  const [isStarting, setIsStarting] = useState(false)
 
   const savedSession = activeN3Source === "sou-matome-kanji"
     ? getN3ReviewSession()
-    : getReviewSession()
-  const hasReviewSession = Boolean(savedSession)
+    : activeN3Source === "yasashi"
+      ? getYasashiReviewSession(sessionConfig)
+      : getReviewSession()
+  const savedSnapshot = savedSession?.examSessionId
+    ? readExamSnapshot(savedSession.examSessionId)
+    : savedSession
+  const savedItems = savedSnapshot?.session?.mode === "flashcard"
+    ? savedSnapshot.session.cards
+    : savedSnapshot?.session?.questions
+  const hasReviewSession = activeN3Source === "yasashi"
+    ? Array.isArray(savedItems) && savedItems.length > 0 &&
+      isYasashiReviewSessionResumable(savedSnapshot, sessionConfig)
+    : Boolean(savedSession)
 
   /* ======================
       START NEW
   ====================== */
 
   const startReview = () => {
+    if (isStarting || !review.canStart) return
+
     if (review.curriculumTab === "n3" && !activeN3Source) {
       window.alert("Vui lòng chọn rõ nguồn ôn tập N3: Mimi kara Oboeru hoặc Sou Matome N3 Kanji.")
       return
@@ -54,7 +74,13 @@ function ReviewConfigScreen({ preset }) {
 
     review.saveConfig()
 
+    if (activeN3Source === "yasashi") {
+      clearYasashiReviewSession(sessionConfig)
+      clearYasashiReviewProgress(sessionConfig)
+    }
+
     if (review.mode === "typing" && review.typingMode === "exam") {
+      setIsStarting(true)
       navigate("/review-session", {
         state: { examStart: { id: createTypingSessionId(), config: sessionConfig } },
       })
@@ -64,11 +90,12 @@ function ReviewConfigScreen({ preset }) {
     if (activeN3Source === "sou-matome-kanji") {
       clearN3ReviewSession()
       clearN3FlashcardProgress()
-    } else {
+    } else if (activeN3Source !== "yasashi") {
       clearReviewSession()
       clearFlashcardProgress()
     }
 
+    setIsStarting(true)
     navigate("/review-session")
   }
 
@@ -79,7 +106,11 @@ function ReviewConfigScreen({ preset }) {
 
   const onContinue = () => {
     navigate("/review-session", {
-      state: reviewResumeState(savedSession, activeN3Source === "sou-matome-kanji"),
+      state: reviewResumeState(
+        savedSession,
+        activeN3Source === "sou-matome-kanji",
+        activeN3Source === "yasashi",
+      ),
     })
   }
 
@@ -89,6 +120,7 @@ function ReviewConfigScreen({ preset }) {
     <ReviewConfig
 
       {...review}
+      isStarting={isStarting}
       sessionN3Source={activeN3Source}
 
       onStart={

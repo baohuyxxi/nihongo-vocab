@@ -13,6 +13,8 @@ import {
   getN3ReviewConfig,
   saveReviewConfig,
   saveN3ReviewConfig,
+  getYasashiFlashcardProgressKey,
+  getYasashiQuizProgressKey,
 } from "../../utils/reviewStorage";
 
 import {
@@ -33,6 +35,10 @@ export default function ReviewSession() {
 
   const isN3KanjiSession =
     reviewConfig?.n3Source === "sou-matome-kanji";
+  const isYasashiSession = reviewConfig?.n3Source === "yasashi";
+  const yasashiFlashcardProgressKey = isYasashiSession
+    ? getYasashiFlashcardProgressKey(reviewConfig)
+    : null;
 
   const mode = session?.mode || reviewConfig?.mode;
   const [furiganaOverride, setFuriganaOverride] = useState(null);
@@ -164,7 +170,9 @@ export default function ReviewSession() {
 
           {" • "}
 
-          📚 {(reviewConfig.lessons || []).length} bài
+          📚 {isYasashiSession
+            ? (reviewConfig.yasashiPairs || []).length
+            : (reviewConfig.lessons || []).length} bài
 
           {" • "}
 
@@ -180,15 +188,20 @@ export default function ReviewSession() {
           onContinue={continueReview}
           onResult={handleFlashcardResult}
           progressKey={
-            isN3KanjiSession
-              ? "n3FlashcardProgress"
-              : "flashcardProgress"
+            isYasashiSession
+              ? yasashiFlashcardProgressKey
+              : isN3KanjiSession
+                ? "n3FlashcardProgress"
+                : "flashcardProgress"
           }
           sessionStorageKey={
-            isN3KanjiSession
-              ? "n3ReviewSessionData"
-              : "reviewSessionData"
+            isYasashiSession
+              ? yasashiFlashcardProgressKey
+              : isN3KanjiSession
+                ? "n3ReviewSessionData"
+                : "reviewSessionData"
           }
+          persistCompletedProgress={isYasashiSession}
           showFurigana={showFurigana}
           setShowFurigana={setShowFurigana}
         />
@@ -200,6 +213,9 @@ export default function ReviewSession() {
         <QuizReview
           questions={session.questions || []}
           showFurigana={showFurigana}
+          progressStorageKey={
+            isYasashiSession ? getYasashiQuizProgressKey(reviewConfig) : undefined
+          }
         />
       )}
 

@@ -65,11 +65,13 @@ export default function ReviewOptions({
   setReviewLimit,
   showFurigana,
   setShowFurigana,
+  progressData,
 }) {
   const [showLimitOptions, setShowLimitOptions] =
     useState(false);
 
-  const [progress, setProgress] = useState(readProgress);
+  const [legacyProgress, setLegacyProgress] = useState(readProgress);
+  const progress = progressData === undefined ? legacyProgress : progressData;
   const souMatomeExam = isSouMatomeExam({ mode, typingMode, n3Source });
 
   // Danh sách hướng ôn tương ứng với mode
@@ -114,7 +116,7 @@ export default function ReviewOptions({
   }, [availableDirections, setDirections]);
 
   useEffect(() => {
-    const update = () => setProgress(readProgress());
+    const update = () => setLegacyProgress(readProgress());
 
     window.addEventListener("storage", update);
     window.addEventListener("focus", update);
@@ -432,7 +434,7 @@ export default function ReviewOptions({
             </span>
 
             <span className="font-semibold text-gray-800">
-              {reviewedCount} / {reviewTotal}
+              {progress ? `${reviewedCount} / ${reviewTotal}` : "— / —"}
             </span>
           </div>
 
@@ -451,7 +453,7 @@ export default function ReviewOptions({
             />
           </div>
 
-          {reviewTotal > 0 && (
+          {progress && reviewTotal > 0 && (
             <p className="text-xs text-gray-500 mt-2">
               Còn{" "}
               {Math.max(

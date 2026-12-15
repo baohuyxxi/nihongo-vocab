@@ -1,6 +1,5 @@
 
 import {
-  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -59,9 +58,10 @@ const formatText = (
 
 const createInitialState = (
   questions,
-  sessionKey
+  sessionKey,
+  progressStorageKey = STORAGE_KEY,
 ) => {
-  const saved = readSavedProgress(sessionKey);
+  const saved = readSavedProgress(sessionKey, progressStorageKey);
 
   if (!saved) {
     return {
@@ -146,22 +146,36 @@ function QuestionContent({
    MAIN QUIZ
 ========================================= */
 
-export default function QuizReview({
+export default function QuizReview(props) {
+  const progressStorageKey = props.progressStorageKey ?? STORAGE_KEY
+  const questionSessionKey = useMemo(
+    () => createSessionKey(props.questions ?? []),
+    [props.questions]
+  );
+  const sessionKey = progressStorageKey === STORAGE_KEY
+    ? questionSessionKey
+    : `${progressStorageKey}:${questionSessionKey}`;
+
+  return (
+    <QuizReviewSession
+      key={sessionKey}
+      {...props}
+      progressStorageKey={progressStorageKey}
+      sessionKey={sessionKey}
+    />
+  )
+}
+
+function QuizReviewSession({
   questions = [],
   onResult,
   showFurigana = true,
+  progressStorageKey,
+  sessionKey,
 }) {
-  const sessionKey = useMemo(
-    () => createSessionKey(questions),
-    [questions]
-  );
-
   const [state, setState] = useState(() =>
-    createInitialState(questions, sessionKey)
+    createInitialState(questions, sessionKey, progressStorageKey)
   );
-
-  const [activeSessionKey, setActiveSessionKey] =
-    useState(sessionKey);
 
   const [showReviewPanel, setShowReviewPanel] =
     useState(false);
@@ -169,16 +183,18 @@ export default function QuizReview({
   const [reviewIndex, setReviewIndex] =
     useState(null);
 
-  const [notification, setNotification] =
-    useState("");
-
   const timerRef = useRef(null);
   const lockRef = useRef(false);
   const stateRef = useRef(state);
   const callbackRef = useRef(onResult);
 
-  stateRef.current = state;
-  callbackRef.current = onResult;
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
+
+  useEffect(() => {
+    callbackRef.current = onResult;
+  }, [onResult]);
 
   const {
     index,
@@ -200,56 +216,21 @@ export default function QuizReview({
     : 0;
 
   /* =========================================
-     SESSION CHANGE
-  ========================================= */
-
-  useEffect(() => {
-    if (activeSessionKey === sessionKey) {
-      return;
-    }
-
-    if (timerRef.current) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-
-    lockRef.current = false;
-
-    const restored = createInitialState(
-      questions,
-      sessionKey
-    );
-
-    stateRef.current = restored;
-    setState(restored);
-    setActiveSessionKey(sessionKey);
-    setShowReviewPanel(false);
-    setReviewIndex(null);
-    setNotification("");
-  }, [
-    activeSessionKey,
-    sessionKey,
-    questions,
-  ]);
-
-  /* =========================================
      SAVE PROGRESS
   ========================================= */
 
   useEffect(() => {
-    if (
-      activeSessionKey !== sessionKey ||
-      questions.length === 0
-    ) {
+    if (questions.length === 0) {
       return;
     }
 
     try {
       localStorage.setItem(
-        STORAGE_KEY,
+        progressStorageKey,
         JSON.stringify({
           version: 2,
           sessionKey,
+          progressStorageKey,
           index,
           history,
           correctCount,
@@ -263,12 +244,12 @@ export default function QuizReview({
       );
     }
   }, [
-    activeSessionKey,
     sessionKey,
     questions.length,
     index,
     history,
     correctCount,
+    progressStorageKey,
   ]);
 
   /* =========================================
@@ -287,7 +268,7 @@ export default function QuizReview({
      NEXT QUESTION
   ========================================= */
 
-  const nextQuestion = useCallback(() => {
+  const nextQuestion = () => {
     if (timerRef.current) {
       clearTimeout(timerRef.current);
       timerRef.current = null;
@@ -318,7 +299,7 @@ export default function QuizReview({
     ) {
       document.activeElement.blur();
     }
-  }, [questions.length]);
+  };
 
   /* =========================================
      CHOOSE ANSWER
@@ -375,23 +356,18 @@ export default function QuizReview({
     // Lưu ngay, không đợi useEffect
     try {
       localStorage.setItem(
-        STORAGE_KEY,
+        progressStorageKey,
         JSON.stringify({
           version: 2,
           sessionKey,
           index: next.index,
           history: next.history,
           correctCount: next.correctCount,
-          updatedAt: Date.now(),
         })
       );
     } catch (error) {
       console.warn("Quiz save error:", error);
     }
-
-    setNotification(
-      isCorrect ? "Chính xác!" : "Chưa chính xác"
-    );
 
     // Callback từ component cha
     try {
@@ -409,7 +385,6 @@ export default function QuizReview({
     }
 
     timerRef.current = setTimeout(() => {
-      setNotification("");
       nextQuestion();
     }, FEEDBACK_DELAY);
   };
