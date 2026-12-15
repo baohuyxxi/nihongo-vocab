@@ -23,12 +23,17 @@ import {
   clearReviewSession,
   clearN3ReviewSession,
   getN3ReviewSession,
+  getYasashiReviewSession,
   saveN3ReviewSession,
+  saveYasashiReviewSession,
   clearN3FlashcardProgress,
+  clearYasashiReviewProgress,
+  clearYasashiReviewSession,
   resolveReviewConfig,
 } from "../utils/reviewStorage";
 
 import {
+  createCurriculumReviewSession,
   getReviewSession,
 } from "../services/vocab.service";
 
@@ -67,6 +72,10 @@ export default function useReviewSession() {
   const [draftConfig] = useState(getReviewConfig);
   const reviewConfig = sessionConfig ?? draftConfig;
   const examStart = state?.examStart;
+  const isYasashi =
+    state?.resumeYasashi ??
+    (draftConfig?.n3Source === "yasashi" ||
+      (draftConfig?.curriculumTab === "n3" && draftConfig?.n3Tab === "yasashi_n3"));
 
   const isN3Kanji =
     state?.resumeN3Kanji ??
@@ -77,10 +86,9 @@ export default function useReviewSession() {
   ========================================= */
 
   const getCurrentSavedSession = useCallback(() => {
-    return isN3Kanji
-      ? getN3ReviewSession()
-      : getSavedSession();
-  }, [isN3Kanji]);
+    if (isYasashi) return getYasashiReviewSession(draftConfig)
+    return isN3Kanji ? getN3ReviewSession() : getSavedSession()
+  }, [draftConfig, isN3Kanji, isYasashi]);
 
 
   /* =========================================
@@ -99,13 +107,18 @@ export default function useReviewSession() {
         session: data,
       };
 
-      const save = config?.n3Source === "sou-matome-kanji"
-        ? saveN3ReviewSession
-        : saveReviewSession;
+      const save = config?.n3Source === "yasashi"
+        ? (value) => saveYasashiReviewSession(value, config)
+        : config?.n3Source === "sou-matome-kanji"
+          ? saveN3ReviewSession
+          : saveReviewSession;
 
       if (data.exam) {
         const snapshot = await saveExamSnapshot(payload);
-        save({ examSessionId: snapshot.session.exam.examSessionId, progress: snapshot.progress });
+        save({
+          examSessionId: snapshot.session.exam.examSessionId,
+          progress: snapshot.progress,
+        });
         return snapshot;
       }
 
@@ -130,7 +143,13 @@ export default function useReviewSession() {
       try {
         setLoading(true);
         setError(null);
-        const config = resolveExamConfig(requestedConfig);
+        const normalizedConfig = resolveReviewConfig(requestedConfig)
+        const config = resolveExamConfig(
+          normalizedConfig?.n3Source === "yasashi" ||
+            (normalizedConfig?.curriculumTab === "n3" && normalizedConfig?.n3Tab === "yasashi_n3")
+            ? { ...normalizedConfig, n3Source: "yasashi" }
+            : normalizedConfig,
+        );
         const souMatomeExam = isSouMatomeExam(config);
         setSessionConfig(config);
 
@@ -153,7 +172,7 @@ export default function useReviewSession() {
 
         if (
           config?.curriculumTab === "n3" &&
-          !["sou-matome-kanji", "mimi-kara"].includes(source)
+          !["sou-matome-kanji", "mimi-kara", "yasashi"].includes(source)
         ) {
           throw new Error(
             "Vui lòng chọn nguồn ôn tập N3."
@@ -162,6 +181,51 @@ export default function useReviewSession() {
 
         let data;
         let res;
+
+        /* =====================================
+           YASASHI SENSEI N3
+        ===================================== */
+
+        if (source === "yasashi") {
+          const selections = (config.yasashiPairs ?? []).map(({ chapter, lesson }) => ({
+            source: "yasashi",
+            chapter: Number(chapter),
+            lesson: Number(lesson),
+          }))
+          if (!selections.length) throw new Error("Chưa chọn bài Yasashi nào.")
+
+          res = await createCurriculumReviewSession({
+            selections,
+            mode,
+            directions,
+            limit: limit ?? null,
+          })
+          data = res?.data
+          if (!data) throw new Error("API không trả về dữ liệu phiên ôn Yasashi.")
+          const items = mode === "flashcard" ? data.cards : data.questions
+          if (!Array.isArray(items) || items.length === 0) {
+            throw new Error("Không có từ vựng phù hợp với cấu hình Yasashi đã chọn.")
+          }
+
+          data = prepareSession(data, config, examStartId)
+          const resultTotal = Number(res.progress?.total ?? data.total ?? items.length)
+          const progress = {
+            ...res.progress,
+            reviewedVocabs: 0,
+            total: resultTotal,
+            remaining: resultTotal,
+            completed: false,
+          }
+          const snapshot = await persistSession(
+            config,
+            data,
+            progress,
+            res.reviewId,
+          )
+          setSessionConfig(snapshot.config)
+          setSession(snapshot.session)
+          return snapshot.session
+        }
 
         /* =====================================
            SOU MATOME KANJI
@@ -310,7 +374,8 @@ export default function useReviewSession() {
             : saved;
 
           if (restored !== saved) {
-            if (isN3Kanji) saveN3ReviewSession(restored);
+            if (isYasashi) saveYasashiReviewSession(restored, restored.config)
+            else if (isN3Kanji) saveN3ReviewSession(restored);
             else saveReviewSession(restored);
           }
 
@@ -328,7 +393,8 @@ export default function useReviewSession() {
       }
 
       const config = resolveReviewConfig(examStart?.config) ?? draftConfig;
-      if (!config || state?.resumeN3Kanji !== undefined || (examId && !examStart)) {
+      if (!config || state?.resumeN3Kanji !== undefined ||
+        state?.resumeYasashi !== undefined || (examId && !examStart)) {
         if (examId) setError("Không tìm thấy bài kiểm tra đã lưu.");
         setLoading(false);
         return;
@@ -336,7 +402,10 @@ export default function useReviewSession() {
 
       /* Chưa có phiên thì mới gọi API */
       if (!examStart) {
-        if (isN3Kanji) {
+        if (isYasashi) {
+          clearYasashiReviewProgress(config)
+          clearYasashiReviewSession(config)
+        } else if (isN3Kanji) {
           clearN3FlashcardProgress();
         } else {
           clearFlashcardProgress();
@@ -355,7 +424,7 @@ export default function useReviewSession() {
 
     initialize();
 
-  }, [draftConfig, examStart, getCurrentSavedSession, isN3Kanji, loadSession, state]);
+  }, [draftConfig, examStart, getCurrentSavedSession, isN3Kanji, isYasashi, loadSession, state]);
 
 
   /* =========================================
@@ -402,6 +471,14 @@ export default function useReviewSession() {
       return saved.session;
     }
 
+    if (isYasashi && saved.session) {
+      setLoading(false)
+      setError(null)
+      setSessionConfig(resolveReviewConfig(saved.config) ?? config)
+      setSession(saved.session)
+      return saved.session
+    }
+
     /* =====================================
        OTHER MODES: GIỮ CƠ CHẾ CŨ
     ===================================== */
@@ -432,6 +509,7 @@ export default function useReviewSession() {
     getCurrentSavedSession,
     reviewConfig,
     isN3Kanji,
+    isYasashi,
     loadSession,
   ]);
 

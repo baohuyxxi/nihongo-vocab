@@ -1,7 +1,6 @@
 import {
   useEffect,
   useLayoutEffect,
-  useRef,
   useState,
   useCallback,
 } from "react"
@@ -47,6 +46,7 @@ export default function FlashcardReview({
   onResult,
   progressKey = FLASHCARD_PROGRESS_KEY,
   sessionStorageKey = "reviewSessionData",
+  persistCompletedProgress = false,
   showFurigana = true,
   setShowFurigana,
 }) {
@@ -110,7 +110,11 @@ export default function FlashcardReview({
   const speechText = resolveFlashcardSpeech(card)
 
   useEffect(() => {
-    if (finished) return
+    if (finished && !persistCompletedProgress) return
+
+    const reviewedVocabs = finished
+      ? cards.length
+      : Math.max(0, cards.length - list.length)
 
     localStorage.setItem(
       storageKey,
@@ -122,9 +126,19 @@ export default function FlashcardReview({
         startTime,
         totalTime,
         listening,
+        ...(persistCompletedProgress && {
+          progress: {
+            reviewedVocabs,
+            total: cards.length,
+            completed: finished,
+          },
+        }),
       }),
     )
-  }, [list, index, repeatMap, showAnswer, startTime, totalTime, finished, storageKey, listening])
+  }, [
+    list, index, repeatMap, showAnswer, startTime, totalTime, finished,
+    storageKey, listening, persistCompletedProgress, cards.length,
+  ])
 
 
   /* ======================
@@ -465,6 +479,9 @@ export default function FlashcardReview({
                 null,
 
               listening,
+              ...(persistCompletedProgress && {
+                progress: { reviewedVocabs: 0, total: cards.length, completed: false },
+              }),
 
             })
 

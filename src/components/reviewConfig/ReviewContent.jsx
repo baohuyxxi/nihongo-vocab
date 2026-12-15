@@ -1,10 +1,15 @@
-
-import { useEffect, useState } from "react";
-
 import { TOPICS } from "../../constants/topics";
 import { N3_TOPICS } from "../../constants/n3Units";
 import { PART_OF_SPEECH } from "../../constants/partOfSpeech";
-import { getCurriculum } from "../../services/kanjiCurriculum.service";
+import GroupedLessonSelector from "./GroupedLessonSelector";
+import { SOU_MATOME_WEEKS } from "../../constants/souMatomeN3";
+import { YASASHI_CHAPTERS } from "../../constants/yasashiN3";
+
+const BOOKS = [
+  ["mimi-kara", "Mimi Kara Oboeru", "12 Unit"],
+  ["yasashi_n3", "Yasashi Sensei", "9 chương · 26 bài"],
+  ["sou-matome-kanji", "Sou Matome", "6 tuần · 36 ngày"],
+];
 
 const LESSON_COUNT = 50;
 
@@ -34,17 +39,15 @@ export default function ReviewContent({
 
   curriculumTab = "minna",
   setCurriculumTab,
-  n3Source,
+  n3Tab, setN3Tab, yasashiPairs, setYasashiPairs,
   setN3Source,
+  yasashiVocabCount = 0,
+  yasashiStatsLoading = false,
+  yasashiStatsError = null,
 
-  isDragging,
-  dragMode,
+  isDragging: isDraggingRef,
+  dragMode: dragModeRef,
 }) {
-  const [kanjiCurriculum, setKanjiCurriculum] = useState([]);
-  const [expandedWeeks, setExpandedWeeks] = useState({});
-  const [curriculumLoading, setCurriculumLoading] = useState(false);
-  const [curriculumError, setCurriculumError] = useState("");
-
   const activeTab = VALID_CURRICULUM_TABS.includes(curriculumTab)
     ? curriculumTab
     : "minna";
@@ -55,6 +58,11 @@ export default function ReviewContent({
     setCurriculumTab?.(nextTab);
   };
 
+  const handleN3TabChange = (nextTab) => {
+    setN3Tab(nextTab)
+    setN3Source(nextTab === "yasashi_n3" ? "yasashi" : nextTab)
+  }
+
   // Reset các lựa chọn theo tab hiện tại.
   // Không xóa chế độ ôn, hướng ôn hay các cấu hình khác.
   const selectedCount =
@@ -64,7 +72,7 @@ export default function ReviewContent({
         selectedPartsOfSpeech.length
       : 0) +
     (activeTab !== "minna"
-      ? selectedUnits.length + selectedKanjiPairs.length
+      ? selectedUnits.length + selectedKanjiPairs.length + (activeTab === "n3" ? yasashiPairs.length : 0)
       : 0);
 
   const handleResetSelection = () => {
@@ -79,147 +87,11 @@ export default function ReviewContent({
       setSelectedKanjiPairs([]);
     }
 
-    if (isDragging) isDragging.current = false;
-    if (dragMode) dragMode.current = null;
+    if (activeTab === "n3") setYasashiPairs([]);
+
+    if (isDraggingRef) isDraggingRef.current = false;
+    if (dragModeRef) dragModeRef.current = null;
   };
-
-  const isPairSelected = (week, day) =>
-    selectedKanjiPairs.some(
-      (item) => item.week === week && item.day === day,
-    );
-
-  const toggleKanjiPair = (week, day) => {
-    setSelectedKanjiPairs((prev) => {
-      const exists = prev.some(
-        (item) => item.week === week && item.day === day,
-      );
-
-      const next = exists
-        ? prev.filter((item) => !(item.week === week && item.day === day))
-        : [...prev, { week, day }];
-
-      if (typeof setN3Source === "function") {
-        setN3Source("sou-matome-kanji");
-      }
-
-      return next;
-    });
-  };
-
-  const toggleWeekSelection = (week, days) => {
-    const allSelected = days.every((day) =>
-      isPairSelected(week, day.day),
-    );
-
-    setSelectedKanjiPairs((prev) => {
-      const remaining = prev.filter((item) => item.week !== week);
-
-      const next = allSelected
-        ? remaining
-        : [
-            ...remaining,
-            ...days.map((day) => ({ week, day: day.day })),
-          ];
-
-      if (typeof setN3Source === "function") {
-        setN3Source("sou-matome-kanji");
-      }
-
-      return next;
-    });
-  };
-
-  useEffect(() => {
-    let mounted = true;
-
-    const loadCurriculum = async () => {
-      setCurriculumLoading(true);
-      setCurriculumError("");
-
-      try {
-        const response = await getCurriculum();
-        const rawWeeks = Array.isArray(response?.data)
-          ? response.data
-          : Array.isArray(response)
-            ? response
-            : [];
-
-        const normalizedWeeks = rawWeeks
-          .map((weekItem) => {
-            const week = Number(weekItem?.week);
-
-            if (!Number.isInteger(week)) {
-              return null;
-            }
-
-            const days = Array.isArray(weekItem?.days)
-              ? weekItem.days
-                  .map((dayItem) => {
-                    const day = Number(dayItem?.day);
-
-                    if (!Number.isInteger(day)) {
-                      return null;
-                    }
-
-                    return {
-                      ...dayItem,
-                      day,
-                    };
-                  })
-                  .filter(Boolean)
-                  .filter(
-                    (dayItem) =>
-                      Number(dayItem.day) > 0 &&
-                      (dayItem.totalEntries > 0 ||
-                        dayItem.kanjiCount > 0 ||
-                        dayItem.vocabularyCount > 0),
-                  )
-              : [];
-
-            return {
-              week,
-              days,
-            };
-          })
-          .filter(Boolean)
-          .sort((a, b) => a.week - b.week);
-
-        if (!mounted) return;
-
-        setKanjiCurriculum(normalizedWeeks);
-
-        if (normalizedWeeks.length > 0) {
-          setExpandedWeeks((prev) => {
-            const next = { ...prev };
-            normalizedWeeks.forEach((weekItem) => {
-              if (!(weekItem.week in next)) {
-                next[weekItem.week] = weekItem.week === normalizedWeeks[0].week;
-              }
-            });
-            return next;
-          });
-        }
-      } catch (err) {
-        console.error("Load N3 Kanji curriculum error:", err);
-
-        if (!mounted) return;
-
-        setCurriculumError(
-          "API /api/kanji-curriculum không trả đủ metadata tuần/ngày để hiển thị lựa chọn. Không suy đoán dữ liệu theo cách thủ công.",
-        );
-      } finally {
-        if (mounted) {
-          setCurriculumLoading(false);
-        }
-      }
-    };
-
-    loadCurriculum();
-
-    return () => {
-      mounted = false;
-    };
-  }, []);
 
   // =========================
   // LESSON
@@ -262,17 +134,10 @@ export default function ReviewContent({
   // =========================
 
   const toggleUnit = (unit) => {
-    setSelectedUnits((prev) => {
-      const next = prev.includes(unit)
-        ? prev.filter((u) => u !== unit)
-        : [...prev, unit];
-
-      if (typeof setN3Source === "function") {
-        setN3Source("mimi-kara");
-      }
-
-      return next;
-    });
+    setN3Source("mimi-kara");
+    setSelectedUnits((prev) => prev.includes(unit)
+      ? prev.filter((u) => u !== unit)
+      : [...prev, unit]);
   };
 
   // =========================
@@ -350,10 +215,10 @@ export default function ReviewContent({
               grid-cols-4 sm:grid-cols-5 md:grid-cols-6 xl:grid-cols-8 2xl:grid-cols-10
             "
             onMouseUp={() => {
-              isDragging.current = false;
+              isDraggingRef.current = false;
             }}
             onMouseLeave={() => {
-              isDragging.current = false;
+              isDraggingRef.current = false;
             }}
           >
             {Array.from(
@@ -377,18 +242,18 @@ export default function ReviewContent({
                     }
                   `}
                   onMouseDown={() => {
-                    isDragging.current = true;
+                    isDraggingRef.current = true;
 
-                    dragMode.current = checked
+                    dragModeRef.current = checked
                       ? "remove"
                       : "add";
 
-                    toggleLesson(lesson, dragMode.current);
+                    toggleLesson(lesson, dragModeRef.current);
                   }}
                   onMouseEnter={() => {
-                    if (!isDragging.current) return;
+                    if (!isDraggingRef.current) return;
 
-                    toggleLesson(lesson, dragMode.current);
+                    toggleLesson(lesson, dragModeRef.current);
                   }}
                 >
                   {lesson}
@@ -399,13 +264,57 @@ export default function ReviewContent({
         </div>
       )}
 
-      {activeTab !== "minna" && (
+      {activeTab === "n3" && (
+        <div role="tablist" aria-label="Giáo trình N3" className="grid grid-cols-3 gap-1 sm:gap-2">
+          {BOOKS.map(([key, name, summary]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={n3Tab === key}
+              onClick={() => handleN3TabChange(key)}
+              className={`rounded-lg border px-1 py-2 text-xs sm:text-sm font-medium transition-colors ${n3Tab === key
+                ? "border-blue-600 bg-blue-600 text-white"
+                : "border-gray-200 bg-gray-50 text-gray-700 hover:border-blue-500"}`}
+            >
+              {name}
+              <span className="block mt-0.5 text-[10px] sm:text-xs font-normal opacity-90">{summary}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {activeTab === "n3" && n3Tab === "yasashi_n3" && (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-600" aria-live="polite">
+            <span>
+              {yasashiStatsLoading
+                ? "Đang tải số lượng từ Yasashi..."
+                : yasashiStatsError
+                  ? null
+                  : yasashiPairs.length === 0
+                    ? "Chọn một hoặc nhiều bài để xem số từ."
+                    : yasashiVocabCount > 0
+                      ? `${yasashiPairs.length} bài · ${yasashiVocabCount} từ`
+                      : "Không có từ vựng trong các bài đã chọn."}
+            </span>
+          </div>
+          <GroupedLessonSelector
+            groups={YASASHI_CHAPTERS}
+            groupKey="chapter" itemKey="lesson"
+            groupLabel="Chương" itemLabel="Bài"
+            selected={yasashiPairs} onChange={setYasashiPairs}
+          />
+        </div>
+      )}
+
+      {(activeTab === "mixed" || (activeTab === "n3" && n3Tab === "mimi-kara")) && (
         <div>
           <h3 className="text-sm font-medium mb-2 text-gray-600">
             Mimi kara Oboeru – N3 (12 Unit)
           </h3>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2">
             {N3_TOPICS.map((item) => {
               const checked = selectedUnits.includes(item.unit);
 
@@ -447,112 +356,21 @@ export default function ReviewContent({
         </div>
       )}
 
-      {activeTab !== "minna" && (
-        <div>
-          <div className="flex items-center justify-between gap-2 mb-2">
-            <h3 className="text-sm font-medium text-gray-600">
-              Sou Matome N3 – Kanji
-            </h3>
-
-            <span className="text-xs font-medium text-gray-500">
-              Đã chọn: {selectedKanjiPairs.length}
-            </span>
-          </div>
-
-          {curriculumLoading && (
-            <div className="rounded-lg border border-dashed border-gray-300 bg-gray-50 px-3 py-4 text-sm text-gray-500">
-              Đang tải dữ liệu tuần/ngày từ API...
-            </div>
-          )}
-
-          {!curriculumLoading && curriculumError && (
-            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-4 text-sm text-amber-700">
-              {curriculumError}
-            </div>
-          )}
-
-          {!curriculumLoading && !curriculumError && kanjiCurriculum.length === 0 && (
-            <div className="rounded-lg border border-dashed border-gray-300 bg-gray-50 px-3 py-4 text-sm text-gray-500">
-              Không có dữ liệu curriculum Kanji để hiển thị.
-            </div>
-          )}
-
-          {!curriculumLoading && !curriculumError && kanjiCurriculum.length > 0 && (
-            <div className="space-y-3">
-              {kanjiCurriculum.map((weekItem) => {
-                const week = weekItem.week;
-                const isOpen = !!expandedWeeks[week];
-                const allSelected = weekItem.days.length > 0 &&
-                  weekItem.days.every((dayItem) =>
-                    isPairSelected(week, dayItem.day),
-                  );
-
-                return (
-                  <div
-                    key={`week-${week}`}
-                    className="rounded-lg border border-gray-200 bg-gray-50"
-                  >
-                    <div className="flex items-center justify-between gap-2 px-3 py-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setExpandedWeeks((prev) => ({
-                            ...prev,
-                            [week]: !prev[week],
-                          }))
-                        }
-                        className="flex items-center gap-2 text-left text-sm font-medium text-gray-700"
-                      >
-                        <span>{isOpen ? "▾" : "▸"}</span>
-                        <span>Tuần {week}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => toggleWeekSelection(week, weekItem.days)}
-                        className={`rounded border px-2 py-1 text-[11px] font-medium transition ${
-                          allSelected
-                            ? "border-blue-600 bg-blue-600 text-white"
-                            : "border-gray-300 bg-white text-gray-600 hover:bg-gray-100"
-                        }`}
-                      >
-                        {allSelected ? "Bỏ chọn" : "Chọn cả tuần"}
-                      </button>
-                    </div>
-
-                    {isOpen && (
-                      <div className="border-t border-gray-200 p-3">
-                        <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-7 gap-2">
-                          {weekItem.days.map((dayItem) => {
-                            const checked = isPairSelected(week, dayItem.day);
-
-                            return (
-                              <button
-                                key={`week-${week}-day-${dayItem.day}`}
-                                type="button"
-                                onClick={() => toggleKanjiPair(week, dayItem.day)}
-                                className={`
-                                  min-h-[42px] rounded-lg border px-2 py-2 text-xs sm:text-sm font-medium transition
-                                  ${
-                                    checked
-                                      ? "bg-orange-500 text-white border-orange-500"
-                                      : "bg-gray-100 hover:bg-gray-200"
-                                  }
-                                `}
-                                title={`Tuần ${week} - Ngày ${dayItem.day}`}
-                              >
-                                Ngày {dayItem.day}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
+      {(activeTab === "mixed" || (activeTab === "n3" && n3Tab === "sou-matome-kanji")) && (
+        <div className="space-y-2">
+          <h3 className="text-sm font-medium text-gray-600">
+            Sou Matome N3 – Kanji · Đã chọn {selectedKanjiPairs.length}/36 ngày
+          </h3>
+          <GroupedLessonSelector
+            groups={SOU_MATOME_WEEKS}
+            groupKey="week" itemKey="day"
+            groupLabel="Tuần" itemLabel="Ngày"
+            selected={selectedKanjiPairs}
+            onChange={(pairs) => {
+              setN3Source("sou-matome-kanji");
+              setSelectedKanjiPairs(pairs);
+            }}
+          />
         </div>
       )}
 

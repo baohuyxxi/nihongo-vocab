@@ -10,7 +10,7 @@ export const N3_REVIEW_SESSION_KEY = "n3ReviewSessionData"
 export const N3_FLASHCARD_PROGRESS_KEY = "n3FlashcardProgress"
 
 const VALID_CURRICULUM_TABS = ["minna", "n3", "mixed"]
-const VALID_N3_SOURCES = ["mimi-kara", "sou-matome-kanji"]
+const VALID_N3_SOURCES = ["mimi-kara", "sou-matome-kanji", "yasashi"]
 export const EXAM_DURATION_OPTIONS = [10, 20, 30, 60]
 
 const parseLocalStorageValue = (value, fallback = null) => {
@@ -57,6 +57,170 @@ const normalizeN3Source = (value) => {
   return null
 }
 
+const normalizeYasashiPairs = (pairs) => {
+  if (!Array.isArray(pairs)) return []
+
+  const seen = new Set()
+  return pairs
+    .map((pair) => ({
+      chapter: Number(pair?.chapter),
+      lesson: Number(pair?.lesson),
+    }))
+    .filter(({ chapter, lesson }) => {
+      if (!Number.isInteger(chapter) || chapter <= 0 ||
+        !Number.isInteger(lesson) || lesson <= 0) return false
+      const key = `${chapter}-${lesson}`
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+    .sort((a, b) => a.chapter - b.chapter || a.lesson - b.lesson)
+}
+
+const sortedStrings = (values) =>
+  [...new Set(Array.isArray(values) ? values.filter(Boolean) : [])].sort()
+
+export const getYasashiReviewIdentity = (config = {}) => JSON.stringify({
+  source: "yasashi",
+  selections: normalizeYasashiPairs(config.yasashiPairs),
+  mode: config.mode || "flashcard",
+  typingMode: config.typingMode === "exam" ? "exam" : "practice",
+  directions: sortedStrings(config.directions),
+  partsOfSpeech: sortedStrings(config.partsOfSpeech),
+  limit: config.limit ?? null,
+  examDurationMinutes: config.examDurationMinutes ?? 30,
+})
+
+const yasashiStorageKey = (kind, config) =>
+  `yasashi:${kind}:${encodeURIComponent(getYasashiReviewIdentity(config))}`
+
+export const getYasashiReviewSessionKey = (config) =>
+  yasashiStorageKey("reviewSession", config)
+
+export const getYasashiFlashcardProgressKey = (config) =>
+  yasashiStorageKey("flashcardProgress", config)
+
+export const getYasashiQuizProgressKey = (config) =>
+  yasashiStorageKey("quizProgress", config)
+
+export const getYasashiReviewSession = (config) => {
+  try {
+    return parseLocalStorageValue(
+      localStorage.getItem(getYasashiReviewSessionKey(config)),
+    )
+  } catch {
+    return null
+  }
+}
+
+export const isYasashiReviewSessionResumable = (snapshot, config) => {
+  const session = snapshot?.session
+  if (!session) return false
+
+  try {
+    if (session.mode === "flashcard") {
+      const progress = parseLocalStorageValue(
+        localStorage.getItem(getYasashiFlashcardProgressKey(config)),
+      )
+      return progress?.completed !== true
+    }
+
+    if (session.mode === "quiz") {
+      const progress = parseLocalStorageValue(
+        localStorage.getItem(getYasashiQuizProgressKey(config)),
+      )
+      return Number(progress?.index ?? 0) < (session.questions?.length ?? 0)
+    }
+
+    if (session.mode === "typing") {
+      if (session.exam?.examSessionId) {
+        const progress = parseLocalStorageValue(
+          localStorage.getItem(`typingExam:${session.exam.examSessionId}`),
+        )
+        return progress?.status !== "submitted"
+      }
+
+      const progress = parseLocalStorageValue(
+        localStorage.getItem(`typingReviewProgress_v7:${session.typingSessionId}`),
+      )
+      return progress?.completed !== true
+    }
+  } catch {
+    return false
+  }
+
+  return false
+}
+
+export const saveYasashiReviewSession = (session, config = session?.config) => {
+  localStorage.setItem(
+    getYasashiReviewSessionKey(config),
+    JSON.stringify(session),
+  )
+}
+
+export const clearYasashiReviewSession = (config) => {
+  localStorage.removeItem(getYasashiReviewSessionKey(config))
+}
+
+export const clearYasashiReviewProgress = (config) => {
+  localStorage.removeItem(getYasashiFlashcardProgressKey(config))
+  localStorage.removeItem(getYasashiQuizProgressKey(config))
+}
+
+export const getYasashiReviewProgress = (config, total) => {
+  const snapshot = getYasashiReviewSession(config)
+  const session = snapshot?.session
+  if (!session) return { reviewedVocabs: 0, total, completed: false }
+
+  let reviewedVocabs = 0
+  let completed = false
+  try {
+    if (session.mode === "flashcard") {
+      const progress = parseLocalStorageValue(
+        localStorage.getItem(getYasashiFlashcardProgressKey(config)),
+      )
+      if (Array.isArray(progress?.list)) {
+        reviewedVocabs = Math.max(0, (session.cards?.length ?? total) - progress.list.length)
+        completed = progress.completed === true
+      } else if (progress?.completed === true) {
+        reviewedVocabs = total
+        completed = true
+      }
+    } else if (session.mode === "quiz") {
+      const progress = parseLocalStorageValue(
+        localStorage.getItem(getYasashiQuizProgressKey(config)),
+      )
+      reviewedVocabs = Math.min(total, progress?.history?.length ?? 0)
+      completed = Number(progress?.index) >= (session.questions?.length ?? total)
+    } else if (session.mode === "typing") {
+      const progressKey = session.exam?.examSessionId
+        ? `typingExam:${session.exam.examSessionId}`
+        : session.typingSessionId
+          ? `typingReviewProgress_v7:${session.typingSessionId}`
+          : null
+      const progress = parseLocalStorageValue(
+        progressKey ? localStorage.getItem(progressKey) : null,
+      )
+      if (session.exam?.examSessionId) {
+        reviewedVocabs = Object.values(progress?.answers ?? {})
+          .filter((cells) => Array.isArray(cells) && cells.some((cell) => String(cell).trim()))
+          .length
+        completed = progress?.status === "submitted"
+      } else {
+        reviewedVocabs = Object.values(progress?.entries ?? {})
+          .filter((entry) => entry?.submitted === true)
+          .length
+        completed = progress?.completed === true
+      }
+    }
+  } catch {
+    return { reviewedVocabs: 0, total, completed: false }
+  }
+
+  return { reviewedVocabs: Math.min(total, reviewedVocabs), total, completed }
+}
+
 const normalizeDirections = (directions) => {
   if (!Array.isArray(directions) || directions.length === 0) {
     return ["jp_vi"]
@@ -96,6 +260,8 @@ export const resolveReviewConfig = (config) => {
       ? config.curriculumTab
       : getSavedCurriculumTab() || "minna",
     n3Source: normalizeN3Source(config.n3Source),
+    n3Tab: config.n3Tab || null,
+    yasashiPairs: normalizeYasashiPairs(config.yasashiPairs),
     mode: config.mode || "flashcard",
     typingMode: config.typingMode === "exam" ? "exam" : "practice",
     examDurationMinutes: EXAM_DURATION_OPTIONS.includes(config.examDurationMinutes)
@@ -231,7 +397,8 @@ export const clearN3FlashcardProgress = () => {
   localStorage.removeItem(N3_FLASHCARD_PROGRESS_KEY)
 }
 
-export const reviewResumeState = (snapshot, resumeN3Kanji) => ({
+export const reviewResumeState = (snapshot, resumeN3Kanji, resumeYasashi = false) => ({
   resumeN3Kanji,
+  resumeYasashi,
   resumeExamId: snapshot?.examSessionId,
 });

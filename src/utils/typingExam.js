@@ -13,6 +13,10 @@ export function resolveExamConfig(config) {
   if (config.n3Source === "sou-matome-kanji" && config.n3KanjiPairs?.length) {
     return { ...config, directions: ["vi_jp"] };
   }
+  if (config.curriculumTab === "n3" &&
+    (config.n3Source === "yasashi" || config.n3Tab === "yasashi_n3")) {
+    return { ...config, n3Source: "yasashi" };
+  }
 
   return {
     ...config,

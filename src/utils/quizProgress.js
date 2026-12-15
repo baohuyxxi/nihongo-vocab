@@ -16,9 +16,9 @@ export const createSessionKey = (questions) =>
     )
   );
 
-export const readSavedProgress = (sessionKey) => {
+export const readSavedProgress = (sessionKey, storageKey = STORAGE_KEY) => {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(storageKey);
 
     if (!raw) return null;
 
