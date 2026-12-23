@@ -1,7 +1,13 @@
+import { vocabLocation } from '../utils/vocabLocation'
+
 export default function VocabLessonBadge({ vocab }) {
-  if (!vocab) return null
-  const pill = 'inline-flex rounded-full px-2.5 py-1 text-xs font-medium'
-  if (vocab.unit != null) return <div className="flex flex-wrap gap-1.5"><span className={`${pill} bg-blue-100 text-blue-700`}>Unit {vocab.unit}</span>{vocab.n3Order != null && <span className={`${pill} bg-slate-100 text-slate-600`}>STT {vocab.n3Order}</span>}</div>
-  if (vocab.lesson != null) return <span className={`${pill} bg-orange-100 text-orange-700`}>Bài {vocab.lesson}</span>
-  return null
+  const info = vocab && vocabLocation(vocab)
+  if (!info) return null
+
+  return <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs [overflow-wrap:anywhere]">
+    <span className="text-gray-600">{info.book}</span>
+    {info.location && <span className="rounded-xl bg-blue-100 px-2 py-1 font-medium text-blue-700">
+      {info.location}
+    </span>}
+  </div>
 }
