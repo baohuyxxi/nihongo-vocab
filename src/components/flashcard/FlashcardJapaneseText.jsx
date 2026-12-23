@@ -1,3 +1,4 @@
+import { observeTextSize } from "../../utils/observeTextSize";
 import { useLayoutEffect, useRef, useState } from "react";
 import JapaneseRubyText from "../JapaneseRubyText";
 import "./flashcardJapaneseText.css";
@@ -28,14 +29,13 @@ export default function FlashcardJapaneseText({ segments, text, hiragana, showFu
       frame = requestAnimationFrame(fit);
     }
 
-    const observer = new ResizeObserver(schedule);
-    observer.observe(container);
+    const stopObserving = observeTextSize(container, schedule);
     fit();
-    document.fonts?.ready.then(() => { if (!disposed) schedule(); });
+    document.fonts?.ready?.then(() => { if (!disposed) schedule(); });
 
     return () => {
       disposed = true;
-      observer.disconnect();
+      stopObserving();
       cancelAnimationFrame(frame);
     };
   }, [text, hiragana]);

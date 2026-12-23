@@ -1,3 +1,4 @@
+import { observeTextSize } from "../../utils/observeTextSize";
 
 import {
   useLayoutEffect,
@@ -99,19 +100,18 @@ export default function AutoFitText({
       });
     };
 
-    const observer = new ResizeObserver(schedule);
-    observer.observe(container);
+    const stopObserving = observeTextSize(container, schedule);
 
     schedule();
 
-    document.fonts?.ready.then(() => {
+    document.fonts?.ready?.then(() => {
       if (!disposed) schedule();
     });
 
     return () => {
       disposed = true;
       cancelAnimationFrame(frameId);
-      observer.disconnect();
+      stopObserving();
     };
   }, [
     text,

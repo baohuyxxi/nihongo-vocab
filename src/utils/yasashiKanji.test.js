@@ -1,7 +1,8 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { acceptsAnswer, adaptSession, getLessons, getStats, scopeKey, YASASHI_KANJI_CURRICULUM } from "../adapters/yasashiKanji.js"
-import { reconcile, recordAnswer, readSnapshot } from "./yasashiKanjiStorage.js"
+import { YASASHI_KANJI_CHAPTERS } from "../constants/yasashiN3.js"
+import { saveFlashcards, restoreFlashcards, reconcile, recordAnswer, readSnapshot } from "./yasashiKanjiStorage.js"
 import { getTypingProgressKey } from "./typingSession.js"
 
 const request = {
@@ -49,7 +50,7 @@ test("scope ignores pair order but preserves direction order and limit", () => {
   assert.notEqual(scopeKey(request), scopeKey({ ...request, limit: 10 }))
 })
 
-test("one selected word yields two cards, each acknowledged separately", t => {
+test("server-managed answer bookkeeping counts unique words across directions", t => {
   storage(t)
   const session = adaptSession(response, request)
   assert.deepEqual(session.cards.map(q => q.back), ["lần sau", "次回"])
@@ -107,4 +108,44 @@ test("typing accepts kana alternatives without splitting Vietnamese meanings", (
   assert.ok(acceptsAnswer(q, "〜ジ・カ イ。．.～"))
   assert.ok(!acceptsAnswer(q, "じか"))
   assert.ok(!acceptsAnswer({ direction: "jp_vi", acceptedAnswers: ["lầnsau,lầntới"] }, "lần sau"))
+})
+
+test("Kanji outline is fixed and independent of imported chapters", () => {
+  assert.deepEqual(YASASHI_KANJI_CHAPTERS.map(c => c.items.length), [3,3,3,3,3,3,3,3,2])
+})
+
+test("local flashcards restore order, position, repeat queue and completion by ID", t => {
+  storage(t)
+  const session = adaptSession(response, request)
+  const meta = { request, reviewId: session.reviewId, deckKey: "deck" }
+  const state = {
+    list: [...session.cards].reverse(), index: 1, repeatMap: { q0: 1 },
+    showAnswer: true, listening: true,
+    progress: { reviewedVocabs: 0, total: 2, completed: false },
+  }
+  assert.ok(saveFlashcards(meta, state))
+  const saved = readSnapshot(scopeKey(request))
+  assert.equal(saved.list, undefined)
+  assert.deepEqual(saved.repeatIds, ["q0"])
+  assert.equal(saved.progress.unknown, 1)
+  assert.ok(saved.updatedAt)
+  const restored = restoreFlashcards(saved, session.cards)
+  assert.equal(restored.list[restored.index], session.cards[0])
+  assert.ok(restored.showAnswer && restored.listening)
+  assert.equal(restoreFlashcards(saved, []), null)
+  assert.equal(restoreFlashcards({ ...saved, index: 2 }, session.cards), null)
+  saveFlashcards(meta, { ...state, list: [], index: 0,
+    progress: { reviewedVocabs: 2, total: 2, completed: true } })
+  const done = restoreFlashcards(readSnapshot(scopeKey(request)), session.cards)
+  assert.deepEqual(done.list, [])
+  assert.equal(done.progress.unknown, 0)
+  assert.equal(done.progress.completed, true)
+})
+
+test("quota failure keeps the queue in memory and reports a non-durable write", t => {
+  storage(t)
+  const meta = { request: { ...request, limit: 50 }, reviewId: "quota" }
+  localStorage.setItem = () => { throw new Error("quota") }
+  assert.equal(saveFlashcards(meta, { list: cards, index: 0, repeatMap: {} }), false)
+  assert.deepEqual(readSnapshot(scopeKey(meta.request)).queue, ["q0", "q1"])
 })

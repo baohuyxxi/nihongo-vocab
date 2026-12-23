@@ -1,3 +1,4 @@
+import { observeTextSize } from "../../utils/observeTextSize";
 
 import {
   useLayoutEffect,
@@ -79,10 +80,7 @@ export default function FlashCardBackKanji({
 
     fitText();
 
-    const observer = new ResizeObserver(fitText);
-    observer.observe(wrapper);
-
-    return () => observer.disconnect();
+    return observeTextSize(wrapper, fitText);
   }, [japaneseText]);
 
   if (!back) return null;

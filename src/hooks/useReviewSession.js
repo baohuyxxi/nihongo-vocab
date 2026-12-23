@@ -64,7 +64,7 @@ function prepareSession(data, config, examStartId) {
 }
 
 export default function useReviewSession() {
-  const { state } = useLocation();
+  const { state, key: navigationKey } = useLocation();
   const [session, setSession] = useState(null);
   const [sessionConfig, setSessionConfig] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -348,24 +348,32 @@ export default function useReviewSession() {
   ========================================= */
 
   useEffect(() => {
+    if (state?.kanjiRequest) {
+      const request = state.kanjiRequest
+      const controller = new AbortController()
+      const { signal } = controller
+      setSessionConfig({ ...request, n3Source: request.curriculum, yasashiPairs: request.selections })
+      // StrictMode disposes its initial effect before starting any HTTP request.
+      Promise.resolve().then(async () => {
+        if (signal.aborted) return
+        try {
+          const loaded = await loadYasashiSession(request, navigationKey, signal)
+          if (!signal.aborted) setSession(loaded)
+        } catch (err) {
+          if (signal.aborted) return
+          if ([404, 410].includes(err.response?.status)) invalidate(request, request.reviewId)
+          setError(errorText(err))
+        } finally {
+          if (!signal.aborted) setLoading(false)
+        }
+      })
+      return () => controller.abort()
+    }
     if (initializedRef.current) return;
 
     initializedRef.current = true;
 
     const initialize = async () => {
-      if (state?.kanjiRequest) {
-        const request = state.kanjiRequest
-        setSessionConfig({ ...request, n3Source: request.curriculum, yasashiPairs: request.selections })
-        try {
-          setSession(await loadYasashiSession(request))
-        } catch (err) {
-          if ([404, 410].includes(err.response?.status)) invalidate(request, request.reviewId)
-          setError(errorText(err))
-        } finally {
-          setLoading(false)
-        }
-        return
-      }
       const latest = getCurrentSavedSession();
       const examId = examStart?.id ?? state?.resumeExamId ?? latest?.examSessionId;
       const saved = examId ? readExamSnapshot(examId) : latest;
@@ -440,7 +448,7 @@ export default function useReviewSession() {
 
     initialize();
 
-  }, [draftConfig, examStart, getCurrentSavedSession, isN3Kanji, isYasashi, loadSession, state]);
+  }, [draftConfig, examStart, getCurrentSavedSession, isN3Kanji, isYasashi, loadSession, state, navigationKey]);
 
 
   /* =========================================

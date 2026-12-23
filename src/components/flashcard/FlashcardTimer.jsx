@@ -3,13 +3,14 @@ import { useEffect, useState } from "react"
 const DEFAULT_PROGRESS_KEY = "flashcardProgress"
 
 export default function FlashcardTimer({
-  isFinished,
+  isFinished, initialTime,
   onFinish,
   progressKey = DEFAULT_PROGRESS_KEY,
 }) {
   const storageKey = progressKey || DEFAULT_PROGRESS_KEY
 
   const [startTime] = useState(() => {
+    if (initialTime) return initialTime
     try {
       const saved = JSON.parse(
         localStorage.getItem(storageKey) || "null"
@@ -33,7 +34,7 @@ export default function FlashcardTimer({
     }
   })
 
-  const [now, setNow] = useState(Date.now())
+  const [now, setNow] = useState(() => Date.now())
 
   useEffect(() => {
     if (isFinished) {
