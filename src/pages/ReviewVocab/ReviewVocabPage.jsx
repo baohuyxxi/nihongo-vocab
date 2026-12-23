@@ -44,7 +44,14 @@ function ReviewConfigScreen({ preset }) {
   const activeN3Source = sessionConfig.n3Source ?? null
   const [isStarting, setIsStarting] = useState(false)
 
-  const savedSession = activeN3Source === "sou-matome-kanji"
+  const book = review.kanjiBook
+  const openBook = resume => {
+    setIsStarting(true)
+    navigate("/review-session", { state: {
+      kanjiRequest: resume ? { ...book.saved.request, reviewId: book.saved.reviewId } : book.request,
+    } })
+  }
+  const savedSession = book.active ? null : activeN3Source === "sou-matome-kanji"
     ? getN3ReviewSession()
     : activeN3Source === "yasashi"
       ? getYasashiReviewSession(sessionConfig)
@@ -72,6 +79,7 @@ function ReviewConfigScreen({ preset }) {
       return
     }
 
+    if (book.active) return openBook(false)
     review.saveConfig()
 
     if (activeN3Source === "yasashi") {
@@ -105,6 +113,7 @@ function ReviewConfigScreen({ preset }) {
   ====================== */
 
   const onContinue = () => {
+    if (book.active) return openBook(true)
     navigate("/review-session", {
       state: reviewResumeState(
         savedSession,
@@ -131,7 +140,7 @@ function ReviewConfigScreen({ preset }) {
         onContinue
       }
 
-      hasSession={hasReviewSession}
+      hasSession={book.active ? Boolean(book.saved?.reviewId && !book.saved.progress.completed) : hasReviewSession}
 
     />
 

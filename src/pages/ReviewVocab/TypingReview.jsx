@@ -7,6 +7,8 @@ import {
   useState,
 } from "react";
 
+import { acceptsAnswer } from "../../adapters/yasashiKanji"
+import JapaneseRubyText from "../../components/JapaneseRubyText"
 import KanaAnswerInput from "../../components/JPInput/KanaAnswerInput";
 import JapaneseSpeechButton from "../../components/JapaneseSpeechButton";
 import SummaryTyping from "../../components/SummaryTyping";
@@ -31,7 +33,7 @@ const capitalizeVietnamese = (value = "") => {
 };
 
 const createEmptyEntry = (question) => ({
-  cells: Array(getAnswerCells(question).length).fill(""),
+  cells: Array(question.inputLength ?? getAnswerCells(question).length).fill(""),
   hints: [],
   submitted: false,
   isCorrect: false,
@@ -68,13 +70,13 @@ const loadProgress = (key, questions) => {
       const empty = createEmptyEntry(question);
       const length = empty.cells.length;
 
-      const maxHints = Math.floor(length / 2);
+      const maxHints = Math.floor(getAnswerCells(question).length / 2);
 
       entries[id] = {
         ...empty,
         ...oldEntry,
 
-        cells: Array.from(
+        cells: question.freeText ? oldEntry.cells : Array.from(
           { length },
           (_, i) => oldEntry.cells?.[i] || ""
         ),
@@ -121,7 +123,7 @@ const loadProgress = (key, questions) => {
 
 export default function TypingReview({
   questions,
-  onResult,
+  onResult, showFurigana,
   sessionId,
 }) {
   /* =========================================
@@ -475,7 +477,7 @@ export default function TypingReview({
       updateEntry(index, (old) => ({
         ...old,
 
-        cells: old.cells.map((cell, i) =>
+        cells: q.freeText ? old.cells : old.cells.map((cell, i) =>
           i === selectedIndex
             ? answerCells[selectedIndex]
             : cell
@@ -504,6 +506,7 @@ export default function TypingReview({
 
   const goToQuestion = useCallback(
     (nextIndex) => {
+      if (onResult && timerRef.current) return;
       if (
         nextIndex < 0 ||
         nextIndex >= total
@@ -524,14 +527,14 @@ export default function TypingReview({
         completed: false,
       }));
     },
-    [total]
+    [total, onResult]
   );
 
   /* =========================================
      CHECK ANSWER
   ========================================= */
 
-  const handleCheck = useCallback((latestCells) => {
+  const handleCheck = useCallback(async (latestCells) => {
     if (!q || isLocked) return;
 
     const input = (
@@ -542,11 +545,9 @@ export default function TypingReview({
 
     if (!input.trim()) return;
 
-    if (!input.trim()) return;
-
     const expected = getExpectedAnswer(q);
 
-    const isCorrect =
+    const isCorrect = onResult ? acceptsAnswer(q, input) :
       normalizeKana(input) ===
       normalizeKana(expected);
 
@@ -564,6 +565,13 @@ export default function TypingReview({
       return;
     }
 
+    if (onResult) {
+      try {
+        await onResult(q, true, input)
+      } catch {
+        return
+      }
+    }
     // Đúng: hoàn thành câu.
     updateEntry(index, (old) => ({
       ...old,
@@ -578,27 +586,18 @@ export default function TypingReview({
       },
     }));
 
-    if (onResult) {
-      Promise.resolve(
-        onResult(q, true, input)
-      ).catch((error) => {
-        console.error(
-          "Lưu kết quả Typing:",
-          error
-        );
-      });
-    }
-
     // Đúng mới tự chuyển câu.
     if (timerRef.current) {
       clearTimeout(timerRef.current);
     }
 
     timerRef.current = setTimeout(() => {
-      if (index < total - 1) {
+      const next = onResult ? Array.from({ length: total - 1 }, (_, i) => (index + i + 1) % total)
+        .find(i => !getEntry(questions[i]).submitted) : index + 1
+      if (next < total) {
         setProgress((previous) => ({
           ...previous,
-          index: index + 1,
+          index: next,
         }));
       } else {
         setProgress((previous) => ({
@@ -620,7 +619,7 @@ export default function TypingReview({
     index,
     total,
     updateEntry,
-    onResult,
+    onResult, getEntry, questions,
   ]);
 
   /* =========================================
@@ -720,10 +719,11 @@ export default function TypingReview({
 
   const canCheck =
     !isLocked &&
+    (onResult ? currentEntry.cells.some(cell => cell.trim()) :
     currentEntry.cells.length === answerCells.length &&
     currentEntry.cells.every((cell) =>
       cell.trim()
-    );
+    ));
 
   /* =========================================
      UI
@@ -808,7 +808,9 @@ export default function TypingReview({
   text-slate-800
   sm:text-4xl md:text-5xl
 ">
-          {displayQuestion}
+          {onResult && q.direction === "image" ? <img className="mx-auto max-h-48" src={q.question} alt="Câu hỏi" />
+            : onResult && q.direction === "jp_vi" ? <JapaneseRubyText kanji={q.question} hiragana={q.hiragana}
+              segments={q.segments} showFurigana={showFurigana} /> : displayQuestion}
         </div>
         {q.direction === "jp_vi" && <JapaneseSpeechButton key={q.questionId} text={q.hiragana || q.question}
           label="Nghe câu hỏi tiếng Nhật" className="text-slate-700" />}
@@ -821,7 +823,25 @@ export default function TypingReview({
   bg-white px-3 py-2 shadow-sm
   sm:px-5 sm:py-3
 ">
-        <KanaAnswerInput
+        {onResult && q.direction === "jp_vi" ? (
+          <div className="flex flex-wrap justify-center gap-2">
+            <input aria-label="Nghĩa tiếng Việt" className="min-w-0 flex-1 rounded-lg border p-3"
+              value={currentEntry.cells.join("")} disabled={isLocked}
+              onChange={e => handleCellsChange(Array.from(e.target.value))}
+              onKeyDown={e => {
+                if (e.key === "Enter" && !e.nativeEvent.isComposing) handleCheck()
+              }} />
+            <button disabled={!canHint} onClick={() => {
+              const i = answerCells.findIndex((_, j) => !currentEntry.hints.includes(j))
+              handleHint(i)
+            }}>Gợi ý</button>
+            <button disabled={!canCheck} onClick={() => handleCheck()}>Kiểm tra</button>
+            {!!currentEntry.hints.length && <p className="w-full text-center">
+              {answerCells.map((c, i) => currentEntry.hints.includes(i) ? c : "＿").join("")}
+            </p>}
+          </div>
+        ) : <KanaAnswerInput
+          allowPartial={Boolean(onResult)}
           key={q.questionId}
           cells={currentEntry.cells}
           hints={currentEntry.hints}
@@ -831,7 +851,7 @@ export default function TypingReview({
           canCheck={canCheck}
           canHint={canHint}
           disabled={isLocked}
-        />
+        />}
       </section>
 
       {/* RESULT */}

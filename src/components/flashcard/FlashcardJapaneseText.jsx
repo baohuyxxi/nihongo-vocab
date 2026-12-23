@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import JapaneseRubyText from "../JapaneseRubyText";
 import "./flashcardJapaneseText.css";
 
-export default function FlashcardJapaneseText({ text, hiragana, showFurigana }) {
+export default function FlashcardJapaneseText({ segments, text, hiragana, showFurigana }) {
   const area = useRef(null);
   const ruler = useRef(null);
   const [fontSize, setFontSize] = useState(null);
@@ -43,11 +43,11 @@ export default function FlashcardJapaneseText({ text, hiragana, showFurigana }) 
   return <div ref={area} className="flashcard-jp-fit">
     <span className="flashcard-jp-ruler" aria-hidden="true">
       <span ref={ruler} className="flashcard-jp-measure">
-        <JapaneseRubyText kanji={text} hiragana={hiragana} className="flashcard-jp-word" />
+        <JapaneseRubyText segments={segments} kanji={text} hiragana={hiragana} className="flashcard-jp-word" />
       </span>
     </span>
     <span style={{ fontSize }}>
-      <JapaneseRubyText kanji={text} hiragana={hiragana} showFurigana={showFurigana}
+      <JapaneseRubyText segments={segments} kanji={text} hiragana={hiragana} showFurigana={showFurigana}
         className="flashcard-jp-word" />
     </span>
   </div>;

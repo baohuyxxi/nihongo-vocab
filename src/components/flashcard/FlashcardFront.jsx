@@ -5,7 +5,7 @@ import FlashcardJapaneseText from "./FlashcardJapaneseText";
 import KanjiText from "./KanjiText";
 
 export default function FlashcardFront({
-  text, isJP, isKanji, isImage, onSpeak, kanji, hiragana, showFurigana = true,
+  segments, text, isJP, isKanji, isImage, onSpeak, kanji, hiragana, showFurigana = true,
   hidden = false, listening = false,
 }) {
   const speakerPulse = useRef(null);
@@ -40,7 +40,7 @@ export default function FlashcardFront({
         </div>
       ) : isJP ? (
         <>
-          <FlashcardJapaneseText text={kanji || text} hiragana={hiragana} showFurigana={showFurigana} />
+          <FlashcardJapaneseText segments={segments} text={kanji || text} hiragana={hiragana} showFurigana={showFurigana} />
           {onSpeak && <button type="button" onClick={speak} aria-label="Phát âm tiếng Nhật"
             className="flashcard-control flashcard-speaker absolute right-3 top-3 grid size-11 place-items-center rounded-full border shadow-sm sm:right-5 sm:top-5">
             <Volume2 size={23} aria-hidden="true" />

@@ -1,3 +1,4 @@
+import useYasashiKanji from "./useYasashiKanji"
 import { YASASHI_CHAPTERS } from "../constants/yasashiN3"
 
 import {
@@ -13,6 +14,13 @@ import {
   saveReviewConfig,
 } from "../utils/reviewStorage"
 import { getCurriculumStats } from "../services/vocab.service"
+import {
+  beginYasashiRequest,
+  dedupeYasashiRequest,
+  isLatestYasashiRequest,
+  readYasashiCache,
+  writeYasashiCache,
+} from "../utils/yasashiKanjiCache"
 
 const VALID_N3_SOURCES = ["mimi-kara", "sou-matome-kanji", "yasashi"]
 const VALID_REVIEW_MODES = ["flashcard", "quiz", "typing"]
@@ -87,22 +95,38 @@ export default function useReviewConfig(preset) {
   const [reviewLimit, setReviewLimit] = useState(initial.limit ?? null)
   const [yasashiStatsState, setYasashiStatsState] = useState({ status: "idle", rows: [], error: null })
   const isYasashi = curriculumTab === "n3" && n3Tab === "yasashi_n3"
+  const kanjiBook = useYasashiKanji(isYasashi)
+  const vocabActive = isYasashi && !kanjiBook.active
   const effectiveN3Source = isYasashi
     ? "yasashi"
     : n3Source === "yasashi" ? null : n3Source
 
   useEffect(() => {
-    if (!isYasashi) return undefined
+    if (!vocabActive) return undefined
 
     const controller = new AbortController()
-    getCurriculumStats({ source: "yasashi" }, { signal: controller.signal })
+    const key = "overview:yasashi-vocabulary-stats:v1"
+    const requestId = beginYasashiRequest(key)
+    const startedAt = Date.now()
+    readYasashiCache(key).then(snapshot => {
+      if (controller.signal.aborted || snapshot?.version !== 1 || !Array.isArray(snapshot.value)) return
+      setYasashiStatsState(current => JSON.stringify(current.rows) === JSON.stringify(snapshot.value)
+        ? current
+        : { status: "loaded", rows: snapshot.value, error: null })
+    })
+
+    dedupeYasashiRequest(key, () =>
+      getCurriculumStats({ source: "yasashi" }))
       .then((response) => {
-        if (controller.signal.aborted) return
+        if (controller.signal.aborted || !isLatestYasashiRequest(key, requestId)) return
         const rows = response?.data
         if (!Array.isArray(rows)) {
           throw new Error("API thống kê Yasashi trả về dữ liệu không hợp lệ.")
         }
-        setYasashiStatsState({ status: "loaded", rows, error: null })
+        setYasashiStatsState(current => JSON.stringify(current.rows) === JSON.stringify(rows)
+          ? current
+          : { status: "loaded", rows, error: null })
+        writeYasashiCache(key, rows, "yasashi", null, startedAt)
       })
       .catch((error) => {
         if (controller.signal.aborted || error?.code === "ERR_CANCELED") return
@@ -114,7 +138,7 @@ export default function useReviewConfig(preset) {
       })
 
     return () => controller.abort()
-  }, [isYasashi])
+  }, [vocabActive])
 
   const config = useMemo(() => ({
     lessons: selectedLessons, topics: selectedTopics, units: selectedUnits,
@@ -194,6 +218,7 @@ export default function useReviewConfig(preset) {
     reviewLimit,
     setReviewLimit,
     config,
-    saveConfig,
+    saveConfig, kanjiBook,
+    ...(kanjiBook.active && kanjiBook.options),
   }
 }

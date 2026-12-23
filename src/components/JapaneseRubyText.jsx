@@ -69,7 +69,7 @@ function alignRuby(written, reading) {
 }
 
 export default function JapaneseRubyText({
-  kanji,
+  kanji, segments,
   hiragana,
   showFurigana = true,
   className = "",
@@ -84,8 +84,15 @@ export default function JapaneseRubyText({
   const reading = clean(hiragana);
   const text = written || reading;
   const tokens = useMemo(
-    () => showFurigana ? alignRuby(text, reading) : null,
-    [text, reading, showFurigana]
+    () => {
+      if (!showFurigana) return null
+      if (Array.isArray(segments) && segments.some(s => s?.furigana) &&
+          segments.map(s => s?.text).join("") === text) {
+        return segments.map(s => ({ text: s.text, type: s.furigana ? "kanji" : "kana", reading: s.furigana }))
+      }
+      return alignRuby(text, reading)
+    },
+    [text, reading, showFurigana, segments]
   );
 
   if (!showFurigana || !tokens) {

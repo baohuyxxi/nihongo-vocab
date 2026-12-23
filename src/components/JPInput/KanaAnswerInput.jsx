@@ -63,7 +63,7 @@ export default function KanaAnswerInput({
   onHint,
   onCheck,
 
-  canCheck = false,
+  allowPartial = false, canCheck = false,
   canHint = true,
   disabled = false,
   showActions = true,
@@ -472,7 +472,7 @@ export default function KanaAnswerInput({
       latestCells.length > 0 &&
       latestCells.every((cell) => cell.trim());
 
-    if (!isComplete) return;
+    if (!isComplete && !allowPartial) return;
 
     clearDraft();
 

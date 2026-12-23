@@ -1,7 +1,7 @@
 import FlashcardFront from "./FlashcardFront"
 import FlashcardBack from "./FlashcardBack"
 export default function Flashcard({
-    front,
+    segments, front,
     back,
     showAnswer,
     onFlip,
@@ -70,7 +70,7 @@ export default function Flashcard({
                     FRONT
                 ========================= */}
 
-                <FlashcardFront
+                <FlashcardFront segments={segments}
                     text={frontText}
                     hidden={showAnswer}
                     listening={listening}
