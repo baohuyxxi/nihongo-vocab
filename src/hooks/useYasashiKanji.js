@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from "react"
 import useLocalStorage from "./useLocalStorage"
 import { YASASHI_KANJI_LESSONS as lessons } from "../constants/yasashiN3"
 import { getCurriculum } from "../services/kanjiCurriculum.service"
-import { errorText, getLessons, pairKey, scopeKey, YASASHI_KANJI_CURRICULUM as curriculum } from "../adapters/yasashiKanji"
+import { errorText, getLessons, pairKey, YASASHI_KANJI_CURRICULUM as curriculum } from "../adapters/yasashiKanji"
 
-import { readSnapshot } from "../utils/yasashiKanjiStorage"
+import { migrateKanjiSessions } from "../utils/migrateKanjiSessions"
+import { latestSession } from "../utils/yasashiKanjiStorage"
 import {
   beginYasashiRequest,
   dedupeYasashiRequest,
@@ -17,7 +18,7 @@ const overviewKey = "overview:" + curriculum + ":v1"
 const freshness = 5 * 60_000
 
 export default function useYasashiKanji(isYasashi) {
-  const [enabled, toggle] = useState(false)
+  const [enabled, toggle] = useLocalStorage(curriculum + ":enabled", false)
   const active = enabled && isYasashi
   const [pairs, setPairs] = useLocalStorage(curriculum + ":pairs", [])
   const [mode, setMode] = useLocalStorage(curriculum + ":mode", "flashcard")
@@ -71,8 +72,28 @@ export default function useYasashiKanji(isYasashi) {
     pairs.some(q => pairKey(p) === pairKey(q))
   ), [pairs])
   const request = { curriculum, contentType: "vocabulary", selections, mode, directions, limit }
-  const key = active && selections.length ? scopeKey(request) : null
-  const saved = useMemo(() => key ? readSnapshot(key) : null, [key])
+  const [latest, setLatest] = useState(null)
+  const saved = latest?.mode === mode ? latest : null
+  useEffect(() => {
+    if (!active) return
+    migrateKanjiSessions()
+    let timer
+    const refresh = event => {
+      if (event?.key && !event.key.includes(curriculum)) return
+      clearTimeout(timer)
+      const session = latestSession(mode)
+      if (!session) return setLatest(null)
+      const { request, reviewId, progress, expiresAt } = session
+      setLatest({ mode, request, reviewId, progress })
+      timer = setTimeout(refresh, Math.min(2147483647, Date.parse(expiresAt) - Date.now() + 1))
+    }
+    refresh()
+    window.addEventListener("storage", refresh)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener("storage", refresh)
+    }
+  }, [active, mode])
   const canStart = Boolean(selections.length && directions.length &&
     directions.every(d => ["jp_vi", "vi_jp", "kanji", "image"].includes(d)))
   return {
@@ -84,7 +105,7 @@ export default function useYasashiKanji(isYasashi) {
     options: {
       mode, setMode, directions, setDirections, reviewLimit: limit, setReviewLimit,
       typingMode: "practice", yasashiPairs: selections, setYasashiPairs: setPairs, canStart,
-      yasashiProgress: saved?.progress ? { ...saved.progress, total: saved.deckKey ? saved.progress.total : saved.progress.selectedVocabs } : null,
+      yasashiProgress: saved?.progress ? { ...saved.progress, total: saved.mode === "flashcard" ? saved.progress.total : saved.progress.selectedVocabs } : null,
     },
   }
 }

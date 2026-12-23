@@ -1,5 +1,4 @@
 
-import { invalidate } from "../utils/yasashiKanjiStorage"
 import { loadYasashiSession } from "../services/yasashiSession"
 import { errorText } from "../adapters/yasashiKanji"
 import {
@@ -361,7 +360,6 @@ export default function useReviewSession() {
           if (!signal.aborted) setSession(loaded)
         } catch (err) {
           if (signal.aborted) return
-          if ([404, 410].includes(err.response?.status)) invalidate(request, request.reviewId)
           setError(errorText(err))
         } finally {
           if (!signal.aborted) setLoading(false)

@@ -134,7 +134,7 @@ export default function ReviewConfig({
           w-full
         "
       >
-        <button
+        {(!kanjiBook?.active || hasSession) && <button
           type="button"
           onClick={onContinue}
           disabled={!hasSession}
@@ -163,7 +163,7 @@ export default function ReviewConfig({
           "
         >
           ▶️ Tiếp tục ôn
-        </button>
+        </button>}
 
         <button
           type="button"
@@ -188,7 +188,7 @@ export default function ReviewConfig({
             sm:w-auto
           "
         >
-          {kanjiBook?.active ? "Mở phiên Kanji" : isExamSelected ? "📝 Bắt đầu kiểm tra" : "🚀 Bắt đầu ôn mới"}
+          {!kanjiBook?.active && isExamSelected ? "📝 Bắt đầu kiểm tra" : "🚀 Bắt đầu ôn mới"}
         </button>
       </div>
     </div>
