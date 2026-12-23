@@ -48,6 +48,11 @@ export default function VocabStudied() {
     return () => { active = false }
   }, [])
 
+  // Refresh only the badge when a recent item predates the curriculum fields.
+  const curriculumVocab = useMemo(() => selected?._id
+    ? allVocab.find(item => item._id === selected._id)
+    : null, [allVocab, selected])
+
   const filtered = useMemo(() => {
     const jp = jpSearch.trim().toLocaleLowerCase()
     const vi = normalizeVietnamese(viSearch || '')
@@ -117,7 +122,7 @@ export default function VocabStudied() {
           </div>
           {error && <p className="mt-2 text-xs text-amber-700">{error}</p>}
         </div>
-        <div className="mt-3"><VocabDetail selected={selected} onSave={handleSave}/></div>
+        <div className="mt-3"><VocabDetail selected={selected} curriculumVocab={curriculumVocab} onSave={handleSave}/></div>
       </main>
       <aside className="min-w-0 lg:sticky lg:top-3"><RecentVocabs recentVocabs={recentVocabs} onSelect={handleSelect}/></aside>
     </div>

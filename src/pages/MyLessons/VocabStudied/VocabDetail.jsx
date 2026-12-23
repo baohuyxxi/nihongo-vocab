@@ -9,7 +9,7 @@ const POS = ['noun','verb_g_1','verb_g_2','verb_g_3','adj_i','adj_na','adverb','
 const imageUrl = (image) => typeof image === 'string' ? image.trim() : (image?.url || '')
 const Field = ({ label, children }) => children == null || children === '' ? null : <div className="min-w-0"><div className="mb-1 text-xs text-gray-400">{label}</div><div className="break-words text-base font-medium text-gray-800">{children}</div></div>
 
-export default function VocabDetail({ selected, onSave }) {
+export default function VocabDetail({ selected, curriculumVocab, onSave }) {
   const { speak: speakJapanese } = useJapaneseSpeech()
   const [data, setData] = useState(selected)
   const [editMode, setEditMode] = useState(false)
@@ -55,7 +55,7 @@ export default function VocabDetail({ selected, onSave }) {
             <button type="button" onClick={speak} className="rounded-full bg-gray-50 p-2 text-gray-600 hover:bg-blue-50" aria-label="Nghe phát âm"><Volume2 size={18}/></button>
           </div>
           {data.romaji && <div className="mt-1 text-sm text-gray-400">{data.romaji}</div>}
-          <div className="mt-2"><VocabLessonBadge vocab={data}/></div>
+          <VocabLessonBadge vocab={curriculumVocab ?? data}/>
         </div>
         {hasImage && <img src={url} alt={data.meaning || reading} onError={() => setBrokenImage(true)} className="h-24 w-24 shrink-0 rounded-xl bg-gray-50 object-cover sm:h-32 sm:w-32"/>}
         <div className="flex shrink-0 gap-1">
