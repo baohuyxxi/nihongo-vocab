@@ -65,7 +65,7 @@ export default function ReviewOptions({
   setReviewLimit,
   showFurigana,
   setShowFurigana,
-  progressData,
+  kanjiBook, progressData,
 }) {
   const [showLimitOptions, setShowLimitOptions] =
     useState(false);
@@ -75,15 +75,22 @@ export default function ReviewOptions({
   const souMatomeExam = isSouMatomeExam({ mode, typingMode, n3Source });
 
   // Danh sách hướng ôn tương ứng với mode
+  const kanji = kanjiBook?.active
+  const image = kanjiBook?.stats?.image
+  const reading = kanjiBook?.stats?.reading
   const availableDirections = useMemo(() => {
+    if (kanji) return DIRECTIONS_BY_MODE.flashcard
+      .filter(d => (d.key !== "image" || image) && (d.key !== "kanji" || reading || mode === "flashcard"))
+      .map(d => d.key === "kanji" && mode !== "flashcard" ? { ...d, label: "Kanji → Cách đọc" } : d)
     return (
       DIRECTIONS_BY_MODE[mode] ||
       DIRECTIONS_BY_MODE.flashcard
     );
-  }, [mode]);
+  }, [mode, kanji, image, reading]);
 
   // Tự động loại bỏ hướng ôn không hợp lệ
   useEffect(() => {
+    if (kanji && image === undefined) return
     const validKeys = new Set(
       availableDirections.map((item) => item.key)
     );
@@ -113,7 +120,7 @@ export default function ReviewOptions({
 
       return next;
     });
-  }, [availableDirections, setDirections]);
+  }, [availableDirections, setDirections, kanji, image]);
 
   useEffect(() => {
     const update = () => setLegacyProgress(readProgress());
@@ -228,7 +235,7 @@ export default function ReviewOptions({
           ))}
         </div>
 
-        {mode === "typing" && !souMatomeExam && (
+        {mode === "typing" && !kanji && !souMatomeExam && (
           <p className="mt-4 text-xs text-gray-500">
             Điền từ chỉ hỗ trợ nhập tiếng Nhật
             từ nghĩa tiếng Việt hoặc Kanji.
@@ -236,7 +243,7 @@ export default function ReviewOptions({
         )}
       </section>
 
-      {mode === "typing" && (
+      {mode === "typing" && !kanji && (
         <section className="bg-white rounded-xl shadow p-4 sm:p-5">
           <h2 id="typing-mode-label" className="font-semibold mb-4 text-sm sm:text-base">
             Hình thức học
@@ -422,7 +429,7 @@ export default function ReviewOptions({
         </div>
 
         {/* ================= PROGRESS ================= */}
-        <div className="mt-5">
+        {n3Source !== "yasashi" && <div className="mt-5">
           <div
             className="
               flex justify-between items-center
@@ -463,7 +470,7 @@ export default function ReviewOptions({
               từ chưa ôn
             </p>
           )}
-        </div>
+        </div>}
       </section>
     </div>
   );

@@ -1,5 +1,7 @@
 
-import { useState } from "react";
+import { isKanjiBook, invalidate, recordAnswer } from "../../utils/yasashiKanjiStorage"
+import { errorText } from "../../adapters/yasashiKanji"
+import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import FlashcardReview from "./FlashcardReview";
@@ -18,7 +20,7 @@ import {
 } from "../../utils/reviewStorage";
 
 import {
-  completeKanjiQuestion,
+  completeKanjiQuestion, saveKanjiAnswer,
 } from "../../services/kanjiCurriculum.service";
 
 
@@ -32,6 +34,41 @@ export default function ReviewSession() {
     error,
     continueReview,
   } = useReviewSession();
+
+  const book = isKanjiBook(reviewConfig)
+  const [savedProgress, setSavedProgress] = useState(null)
+  const [saveError, setSaveError] = useState("")
+  const [invalid, setInvalid] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const lock = useRef(false)
+  const remaining = useRef(null)
+  const progress = savedProgress ?? session?.progress
+  const saveAnswer = async ({ id, itemId, itemType, direction }) => {
+    if (lock.current || invalid) throw new Error("Không thể lưu lúc này.")
+    lock.current = true
+    setSaving(true)
+    setSaveError("")
+    try {
+      if (Date.parse(session.expiresAt) <= Date.now()) {
+        throw Object.assign(new Error("Phiên đã hết hạn."), { response: { status: 410 } })
+      }
+      remaining.current ??= new Map(session.pending)
+      if (!remaining.current.has(id)) throw new Error("Câu đã được lưu. Hãy tải lại phiên.")
+      const response = await saveKanjiAnswer({ reviewId: session.reviewId, itemId, itemType, direction })
+      setSavedProgress(recordAnswer(response, reviewConfig, session, { id, itemId, itemType }, remaining.current))
+    } catch (err) {
+      const expired = [404, 410].includes(err.response?.status)
+      if (expired) {
+        invalidate(reviewConfig, session.reviewId)
+        setInvalid(true)
+      }
+      setSaveError(errorText(err) + (expired ? "" : " Hãy thử lại thao tác vừa rồi."))
+      throw err
+    } finally {
+      lock.current = false
+      setSaving(false)
+    }
+  }
 
   const isN3KanjiSession =
     reviewConfig?.n3Source === "sou-matome-kanji";
@@ -65,6 +102,7 @@ export default function ReviewSession() {
   };
 
   const handleFlashcardResult = async (card, isKnown) => {
+    if (book) return isKnown ? saveAnswer(card) : undefined
     if (
       !isN3KanjiSession ||
       !session?.reviewId ||
@@ -170,7 +208,7 @@ export default function ReviewSession() {
 
           {" • "}
 
-          📚 {isYasashiSession
+          📚 {book || isYasashiSession
             ? (reviewConfig.yasashiPairs || []).length
             : (reviewConfig.lessons || []).length} bài
 
@@ -180,22 +218,22 @@ export default function ReviewSession() {
         </div>
       </div>
 
+      <div inert={book && (saving || invalid)} className="contents">
       {/* FLASHCARD */}
 
       {mode === "flashcard" && (
         <FlashcardReview
           cards={session.cards || []}
+          serverManaged={book}
           onContinue={continueReview}
           onResult={handleFlashcardResult}
-          progressKey={
-            isYasashiSession
+          progressKey={book ? session.typingSessionId : isYasashiSession
               ? yasashiFlashcardProgressKey
               : isN3KanjiSession
                 ? "n3FlashcardProgress"
                 : "flashcardProgress"
           }
-          sessionStorageKey={
-            isYasashiSession
+          sessionStorageKey={book ? session.typingSessionId : isYasashiSession
               ? yasashiFlashcardProgressKey
               : isN3KanjiSession
                 ? "n3ReviewSessionData"
@@ -210,10 +248,10 @@ export default function ReviewSession() {
       {/* QUIZ */}
 
       {mode === "quiz" && (
-        <QuizReview
+        <QuizReview onResult={book ? saveAnswer : undefined}
           questions={session.questions || []}
           showFurigana={showFurigana}
-          progressStorageKey={
+          progressStorageKey={book ? session.typingSessionId :
             isYasashiSession ? getYasashiQuizProgressKey(reviewConfig) : undefined
           }
         />
@@ -229,13 +267,14 @@ export default function ReviewSession() {
             onBack={() => navigate("/vocabulary")}
           />
         ) : (
-          <TypingReview
+          <TypingReview onResult={book ? saveAnswer : undefined} showFurigana={showFurigana}
             key={session.typingSessionId}
             questions={session.questions}
             sessionId={session.typingSessionId}
           />
         )
       )}
+      </div>
     </div>
   );
 }

@@ -152,7 +152,7 @@ export default function QuizReview(props) {
     () => createSessionKey(props.questions ?? []),
     [props.questions]
   );
-  const sessionKey = progressStorageKey === STORAGE_KEY
+  const sessionKey = props.onResult ? progressStorageKey : progressStorageKey === STORAGE_KEY
     ? questionSessionKey
     : `${progressStorageKey}:${questionSessionKey}`;
 
@@ -321,6 +321,14 @@ function QuizReviewSession({
 
     const isCorrect = value === q.correct;
 
+    if (callbackRef.current) {
+      try {
+        await callbackRef.current(q, isCorrect)
+      } catch {
+        lockRef.current = false
+        return
+      }
+    }
     const answerRecord = {
       id: q.id,
       direction: q.direction,
@@ -367,21 +375,6 @@ function QuizReviewSession({
       );
     } catch (error) {
       console.warn("Quiz save error:", error);
-    }
-
-    // Callback từ component cha
-    try {
-      if (typeof callbackRef.current === "function") {
-        await callbackRef.current(
-          q,
-          isCorrect
-        );
-      }
-    } catch (error) {
-      console.error(
-        "Quiz onResult error:",
-        error
-      );
     }
 
     timerRef.current = setTimeout(() => {

@@ -23,7 +23,7 @@ export default function ReviewConfig({
   n3Tab, setN3Tab, yasashiPairs, setYasashiPairs,
   setN3Source,
   sessionN3Source,
-  isYasashi,
+  kanjiBook, isYasashi,
   yasashiVocabCount,
   yasashiStatsLoading,
   yasashiStatsError,
@@ -79,7 +79,7 @@ export default function ReviewConfig({
           xl:gap-6
         "
       >
-        <ReviewOptions
+        <ReviewOptions kanjiBook={kanjiBook}
           mode={mode}
           setMode={setMode}
           directions={directions}
@@ -96,7 +96,7 @@ export default function ReviewConfig({
           setShowFurigana={setShowFurigana}
         />
 
-        <ReviewContent
+        <ReviewContent kanjiBook={kanjiBook}
           selectedLessons={selectedLessons}
           setSelectedLessons={setSelectedLessons}
           selectedTopics={selectedTopics}
@@ -188,7 +188,7 @@ export default function ReviewConfig({
             sm:w-auto
           "
         >
-          {isExamSelected ? "📝 Bắt đầu kiểm tra" : "🚀 Bắt đầu ôn mới"}
+          {kanjiBook?.active ? "Mở phiên Kanji" : isExamSelected ? "📝 Bắt đầu kiểm tra" : "🚀 Bắt đầu ôn mới"}
         </button>
       </div>
     </div>

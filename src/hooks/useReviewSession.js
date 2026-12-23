@@ -1,4 +1,7 @@
 
+import { invalidate } from "../utils/yasashiKanjiStorage"
+import { loadYasashiSession } from "../services/yasashiSession"
+import { errorText } from "../adapters/yasashiKanji"
 import {
   useEffect,
   useState,
@@ -350,6 +353,19 @@ export default function useReviewSession() {
     initializedRef.current = true;
 
     const initialize = async () => {
+      if (state?.kanjiRequest) {
+        const request = state.kanjiRequest
+        setSessionConfig({ ...request, n3Source: request.curriculum, yasashiPairs: request.selections })
+        try {
+          setSession(await loadYasashiSession(request))
+        } catch (err) {
+          if ([404, 410].includes(err.response?.status)) invalidate(request, request.reviewId)
+          setError(errorText(err))
+        } finally {
+          setLoading(false)
+        }
+        return
+      }
       const latest = getCurrentSavedSession();
       const examId = examStart?.id ?? state?.resumeExamId ?? latest?.examSessionId;
       const saved = examId ? readExamSnapshot(examId) : latest;

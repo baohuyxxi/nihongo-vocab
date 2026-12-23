@@ -41,9 +41,7 @@ export default function ReviewContent({
   setCurriculumTab,
   n3Tab, setN3Tab, yasashiPairs, setYasashiPairs,
   setN3Source,
-  yasashiVocabCount = 0,
-  yasashiStatsLoading = false,
-  yasashiStatsError = null,
+  kanjiBook,
 
   isDragging: isDraggingRef,
   dragMode: dragModeRef,
@@ -65,7 +63,7 @@ export default function ReviewContent({
 
   // Reset các lựa chọn theo tab hiện tại.
   // Không xóa chế độ ôn, hướng ôn hay các cấu hình khác.
-  const selectedCount =
+  const selectedCount = kanjiBook?.active ? yasashiPairs.length :
     (activeTab !== "n3"
       ? selectedLessons.length +
         selectedTopics.length +
@@ -76,6 +74,7 @@ export default function ReviewContent({
       : 0);
 
   const handleResetSelection = () => {
+    if (kanjiBook?.active) return setYasashiPairs([])
     if (activeTab !== "n3") {
       setSelectedLessons([]);
       setSelectedTopics([]);
@@ -286,23 +285,20 @@ export default function ReviewContent({
 
       {activeTab === "n3" && n3Tab === "yasashi_n3" && (
         <div className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-600" aria-live="polite">
-            <span>
-              {yasashiStatsLoading
-                ? "Đang tải số lượng từ Yasashi..."
-                : yasashiStatsError
-                  ? null
-                  : yasashiPairs.length === 0
-                    ? "Chọn một hoặc nhiều bài để xem số từ."
-                    : yasashiVocabCount > 0
-                      ? `${yasashiPairs.length} bài · ${yasashiVocabCount} từ`
-                      : "Không có từ vựng trong các bài đã chọn."}
-            </span>
-          </div>
+          {kanjiBook && (
+            <div className="inline-flex rounded-xl bg-slate-100 p-1">
+              {["Từ vựng", "Kanji"].map((label, i) => (
+                <button key={label} type="button" aria-pressed={kanjiBook.active === Boolean(i)}
+                  className="rounded-lg px-5 py-2 text-sm font-semibold aria-pressed:bg-blue-600 aria-pressed:text-white"
+                  onClick={() => kanjiBook.toggle(Boolean(i))}>{label}</button>
+              ))}
+            </div>
+          )}
           <GroupedLessonSelector
             groups={YASASHI_CHAPTERS}
             groupKey="chapter" itemKey="lesson"
             groupLabel="Chương" itemLabel="Bài"
+            isDisabled={kanjiBook?.active ? kanjiBook.disabled : undefined}
             selected={yasashiPairs} onChange={setYasashiPairs}
           />
         </div>

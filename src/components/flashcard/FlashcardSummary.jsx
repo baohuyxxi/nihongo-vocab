@@ -1,7 +1,4 @@
-import {
-  useEffect,
-  useState,
-} from "react"
+import { useState } from "react"
 
 
 const DEFAULT_SESSION_STORAGE_KEY =
@@ -17,48 +14,13 @@ export default function FlashcardSummary({
   sessionStorageKey = DEFAULT_SESSION_STORAGE_KEY,
 }) {
 
-  const [progressData, setProgressData] =
-    useState(null)
-
-
-  /* ======================
-      LOAD PROGRESS
-  ====================== */
-
-  useEffect(() => {
-
+  const [progressData] = useState(() => {
     try {
-
-      const saved =
-        localStorage.getItem(
-          sessionStorageKey || DEFAULT_SESSION_STORAGE_KEY
-        )
-
-
-      if (!saved) {
-        return
-      }
-
-
-      const parsed =
-        JSON.parse(saved)
-
-
-      setProgressData(
-        parsed.progress
-      )
-
+      return JSON.parse(localStorage.getItem(sessionStorageKey || DEFAULT_SESSION_STORAGE_KEY))?.progress
+    } catch {
+      return null
     }
-    catch (error) {
-
-      console.error(
-        "Failed to load review progress",
-        error
-      )
-
-    }
-
-  }, [])
+  })
 
 
   /* ======================
@@ -87,7 +49,7 @@ export default function FlashcardSummary({
             count,
 
             front:
-              card?.front,
+              card?.front?.value ? card.kanji : card?.front,
 
           }
 
@@ -237,7 +199,7 @@ export default function FlashcardSummary({
             "
           >
 
-            Tổng số từ
+            {onRestart ? "Tổng số từ" : "Số thẻ trong lượt"}
 
           </div>
 
@@ -445,7 +407,7 @@ export default function FlashcardSummary({
             "
           >
 
-            📋 Từ cần ôn lại
+            📋 {onRestart ? "Từ cần ôn lại" : "Thẻ cần ôn lại"}
 
           </h2>
 
@@ -549,7 +511,7 @@ export default function FlashcardSummary({
         "
       >
 
-        {/* RESTART */}
+        {onRestart && (
 
         <button
           type="button"
@@ -583,6 +545,7 @@ export default function FlashcardSummary({
         </button>
 
 
+        )}
         {/* CONTINUE */}
 
         {hasProgress && (

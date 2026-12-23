@@ -5,6 +5,13 @@ const api = axios.create({
   timeout: 30000,
 })
 
+if (import.meta.env.DEV && import.meta.env.VITE_KANJI_PROXY) {
+  api.interceptors.request.use(config => {
+    if (config.url.startsWith("/kanji")) config.baseURL = "/api"
+    return config
+  })
+}
+
 // Interceptor (sau này dùng auth rất tiện)
 api.interceptors.response.use(
   (res) => res.data,

@@ -43,7 +43,7 @@ const FLASHCARD_PROGRESS_KEY =
 export default function FlashcardReview({
   cards = [],
   onContinue,
-  onResult,
+  onResult, serverManaged = false,
   progressKey = FLASHCARD_PROGRESS_KEY,
   sessionStorageKey = "reviewSessionData",
   persistCompletedProgress = false,
@@ -194,6 +194,7 @@ export default function FlashcardReview({
   ====================== */
 
   const next = () => {
+    if (serverManaged && processing) return
 
     setShowAnswer(false)
 
@@ -208,6 +209,7 @@ export default function FlashcardReview({
 
 
   const prev = () => {
+    if (serverManaged && processing) return
 
     setShowAnswer(false)
 
@@ -408,7 +410,7 @@ export default function FlashcardReview({
           onContinue
         }
 
-        onRestart={() => {
+        onRestart={serverManaged ? undefined : () => {
 
           const now =
             Date.now()
@@ -545,6 +547,7 @@ export default function FlashcardReview({
       <div className="flex items-center justify-center">
         <Flashcard
           key={card.id}
+          segments={card.segments}
           front={card.front}
           back={card.back}
           showAnswer={showAnswer}
