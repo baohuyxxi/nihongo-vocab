@@ -34,6 +34,7 @@ import useFlashcardKeyboard
 
 
 import useJapaneseSpeech from "../../tts/useJapaneseSpeech"
+import { saveFlashcards } from "../../utils/yasashiKanjiStorage"
 import { resolveFlashcardSpeech } from "../../utils/flashcardSpeech"
 
 const FLASHCARD_PROGRESS_KEY =
@@ -43,7 +44,7 @@ const FLASHCARD_PROGRESS_KEY =
 export default function FlashcardReview({
   cards = [],
   onContinue,
-  onResult, serverManaged = false,
+  onResult, localSession,
   progressKey = FLASHCARD_PROGRESS_KEY,
   sessionStorageKey = "reviewSessionData",
   persistCompletedProgress = false,
@@ -52,7 +53,9 @@ export default function FlashcardReview({
 }) {
   const storageKey = progressKey || FLASHCARD_PROGRESS_KEY
 
+  const [storageFailed, setStorageFailed] = useState(false)
   const [savedProgress] = useState(() => {
+    if (localSession) return localSession.restored
     try {
       return JSON.parse(localStorage.getItem(storageKey) || "null")
     } catch {
@@ -61,7 +64,7 @@ export default function FlashcardReview({
   })
 
   const [list, setList] = useState(
-    Array.isArray(savedProgress?.list) && savedProgress.list.length > 0
+    Array.isArray(savedProgress?.list) && (localSession || savedProgress.list.length > 0)
       ? savedProgress.list
       : cards,
   )
@@ -82,7 +85,7 @@ export default function FlashcardReview({
   const [totalTime, setTotalTime] = useState(savedProgress?.totalTime ?? null)
 
   useEffect(() => {
-    if (!Array.isArray(cards) || cards.length === 0) return
+    if (localSession || !Array.isArray(cards) || cards.length === 0) return
 
     const currentSaved = (() => {
       try {
@@ -102,7 +105,7 @@ export default function FlashcardReview({
     setShowAnswer(false)
     setTotalTime(null)
     setStartTime(Date.now())
-  }, [cards, storageKey])
+  }, [cards, storageKey, localSession])
 
   const card = list[index] || null
   const finished = list.length === 0
@@ -116,27 +119,29 @@ export default function FlashcardReview({
       ? cards.length
       : Math.max(0, cards.length - list.length)
 
-    localStorage.setItem(
-      storageKey,
-      JSON.stringify({
-        list,
-        index,
-        repeatMap,
-        showAnswer,
-        startTime,
-        totalTime,
-        listening,
-        ...(persistCompletedProgress && {
-          progress: {
-            reviewedVocabs,
-            total: cards.length,
-            completed: finished,
-          },
-        }),
+    const state = {
+      list,
+      index,
+      repeatMap,
+      showAnswer,
+      startTime,
+      totalTime,
+      listening,
+      ...(persistCompletedProgress && {
+        progress: {
+          reviewedVocabs,
+          total: cards.length,
+          completed: finished,
+        },
       }),
-    )
+    }
+    if (localSession) {
+      setStorageFailed(!saveFlashcards(localSession.flashMeta, state))
+    } else {
+      localStorage.setItem(storageKey, JSON.stringify(state))
+    }
   }, [
-    list, index, repeatMap, showAnswer, startTime, totalTime, finished,
+    localSession, list, index, repeatMap, showAnswer, startTime, totalTime, finished,
     storageKey, listening, persistCompletedProgress, cards.length,
   ])
 
@@ -194,8 +199,7 @@ export default function FlashcardReview({
   ====================== */
 
   const next = () => {
-    if (serverManaged && processing) return
-
+    if (finished) return
     setShowAnswer(false)
 
     setIndex((i) =>
@@ -209,8 +213,6 @@ export default function FlashcardReview({
 
 
   const prev = () => {
-    if (serverManaged && processing) return
-
     setShowAnswer(false)
 
     setIndex((i) =>
@@ -392,6 +394,7 @@ export default function FlashcardReview({
     return (
 
       <FlashcardSummary
+        completedLocally={Boolean(localSession)}
 
         cards={cards}
 
@@ -410,7 +413,7 @@ export default function FlashcardReview({
           onContinue
         }
 
-        onRestart={serverManaged ? undefined : () => {
+        onRestart={() => {
 
           const now =
             Date.now()
@@ -446,6 +449,7 @@ export default function FlashcardReview({
           )
 
 
+          if (localSession) return
           localStorage.removeItem(
             storageKey
           )
@@ -528,9 +532,13 @@ export default function FlashcardReview({
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-1 py-1 sm:gap-3 sm:px-2">
+      {(localSession?.storageFailed || storageFailed) && (
+        <p role="alert">Không thể lưu phiên trên thiết bị. Tải lại trang có thể mất tiến độ.</p>
+      )}
       <div className="rounded-2xl border border-slate-200 bg-white/90 p-2 shadow-sm backdrop-blur-sm sm:p-3">
         <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
           <FlashcardTimer
+            initialTime={localSession ? startTime : undefined}
             isFinished={finished}
             onFinish={handleTimerFinish}
             progressKey={storageKey}

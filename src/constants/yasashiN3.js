@@ -5,3 +5,7 @@
     lesson: i + 1,
   })),
 }))
+
+// Kanji shares the fixed 3 × 8 + 2 outline. Availability comes from the overview.
+export const YASASHI_KANJI_CHAPTERS = YASASHI_CHAPTERS
+export const YASASHI_KANJI_LESSONS = YASASHI_KANJI_CHAPTERS.flatMap(group => group.items)

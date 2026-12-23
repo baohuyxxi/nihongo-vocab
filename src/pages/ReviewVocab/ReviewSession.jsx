@@ -36,13 +36,11 @@ export default function ReviewSession() {
   } = useReviewSession();
 
   const book = isKanjiBook(reviewConfig)
-  const [savedProgress, setSavedProgress] = useState(null)
   const [saveError, setSaveError] = useState("")
   const [invalid, setInvalid] = useState(false)
   const [saving, setSaving] = useState(false)
   const lock = useRef(false)
   const remaining = useRef(null)
-  const progress = savedProgress ?? session?.progress
   const saveAnswer = async ({ id, itemId, itemType, direction }) => {
     if (lock.current || invalid) throw new Error("Không thể lưu lúc này.")
     lock.current = true
@@ -55,7 +53,7 @@ export default function ReviewSession() {
       remaining.current ??= new Map(session.pending)
       if (!remaining.current.has(id)) throw new Error("Câu đã được lưu. Hãy tải lại phiên.")
       const response = await saveKanjiAnswer({ reviewId: session.reviewId, itemId, itemType, direction })
-      setSavedProgress(recordAnswer(response, reviewConfig, session, { id, itemId, itemType }, remaining.current))
+      recordAnswer(response, reviewConfig, session, { id, itemId, itemType }, remaining.current)
     } catch (err) {
       const expired = [404, 410].includes(err.response?.status)
       if (expired) {
@@ -102,7 +100,6 @@ export default function ReviewSession() {
   };
 
   const handleFlashcardResult = async (card, isKnown) => {
-    if (book) return isKnown ? saveAnswer(card) : undefined
     if (
       !isN3KanjiSession ||
       !session?.reviewId ||
@@ -218,15 +215,16 @@ export default function ReviewSession() {
         </div>
       </div>
 
+      {book && saveError && <p role="alert" className="text-red-600">{saveError}</p>}
       <div inert={book && (saving || invalid)} className="contents">
       {/* FLASHCARD */}
 
       {mode === "flashcard" && (
         <FlashcardReview
           cards={session.cards || []}
-          serverManaged={book}
+          localSession={book ? session : undefined}
           onContinue={continueReview}
-          onResult={handleFlashcardResult}
+          onResult={book ? undefined : handleFlashcardResult}
           progressKey={book ? session.typingSessionId : isYasashiSession
               ? yasashiFlashcardProgressKey
               : isN3KanjiSession
@@ -239,7 +237,7 @@ export default function ReviewSession() {
                 ? "n3ReviewSessionData"
                 : "reviewSessionData"
           }
-          persistCompletedProgress={isYasashiSession}
+          persistCompletedProgress={book || isYasashiSession}
           showFurigana={showFurigana}
           setShowFurigana={setShowFurigana}
         />

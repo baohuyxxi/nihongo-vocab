@@ -11,10 +11,12 @@ export default function FlashcardSummary({
   totalTime,
   onRestart,
   onContinue,
+  completedLocally = false,
   sessionStorageKey = DEFAULT_SESSION_STORAGE_KEY,
 }) {
 
   const [progressData] = useState(() => {
+    if (completedLocally) return { reviewedVocabs: cards.length, total: cards.length }
     try {
       return JSON.parse(localStorage.getItem(sessionStorageKey || DEFAULT_SESSION_STORAGE_KEY))?.progress
     } catch {

@@ -3,7 +3,7 @@ import { N3_TOPICS } from "../../constants/n3Units";
 import { PART_OF_SPEECH } from "../../constants/partOfSpeech";
 import GroupedLessonSelector from "./GroupedLessonSelector";
 import { SOU_MATOME_WEEKS } from "../../constants/souMatomeN3";
-import { YASASHI_CHAPTERS } from "../../constants/yasashiN3";
+import { YASASHI_CHAPTERS, YASASHI_KANJI_CHAPTERS } from "../../constants/yasashiN3";
 
 const BOOKS = [
   ["mimi-kara", "Mimi Kara Oboeru", "12 Unit"],
@@ -294,8 +294,11 @@ export default function ReviewContent({
               ))}
             </div>
           )}
+          {kanjiBook?.active && kanjiBook.error && (
+            <p role="alert">{kanjiBook.error} <button onClick={kanjiBook.retry}>Thử lại</button></p>
+          )}
           <GroupedLessonSelector
-            groups={YASASHI_CHAPTERS}
+            groups={kanjiBook?.active ? YASASHI_KANJI_CHAPTERS : YASASHI_CHAPTERS}
             groupKey="chapter" itemKey="lesson"
             groupLabel="Chương" itemLabel="Bài"
             isDisabled={kanjiBook?.active ? kanjiBook.disabled : undefined}

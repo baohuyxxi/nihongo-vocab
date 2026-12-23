@@ -1,3 +1,4 @@
+import { observeTextSize } from "../utils/observeTextSize";
 
 import {
   useLayoutEffect,
@@ -79,11 +80,7 @@ export default function VietnameseTextAutoFit({
 
     fitText();
 
-    const observer = new ResizeObserver(fitText);
-
-    observer.observe(wrapper);
-
-    return () => observer.disconnect();
+    return observeTextSize(wrapper, fitText);
   }, [
     text,
     aboveText,

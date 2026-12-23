@@ -76,21 +76,17 @@ export default function ReviewOptions({
 
   // Danh sách hướng ôn tương ứng với mode
   const kanji = kanjiBook?.active
-  const image = kanjiBook?.stats?.image
-  const reading = kanjiBook?.stats?.reading
   const availableDirections = useMemo(() => {
     if (kanji) return DIRECTIONS_BY_MODE.flashcard
-      .filter(d => (d.key !== "image" || image) && (d.key !== "kanji" || reading || mode === "flashcard"))
       .map(d => d.key === "kanji" && mode !== "flashcard" ? { ...d, label: "Kanji → Cách đọc" } : d)
     return (
       DIRECTIONS_BY_MODE[mode] ||
       DIRECTIONS_BY_MODE.flashcard
     );
-  }, [mode, kanji, image, reading]);
+  }, [mode, kanji]);
 
   // Tự động loại bỏ hướng ôn không hợp lệ
   useEffect(() => {
-    if (kanji && image === undefined) return
     const validKeys = new Set(
       availableDirections.map((item) => item.key)
     );
@@ -120,7 +116,7 @@ export default function ReviewOptions({
 
       return next;
     });
-  }, [availableDirections, setDirections, kanji, image]);
+  }, [availableDirections, setDirections, kanji]);
 
   useEffect(() => {
     const update = () => setLegacyProgress(readProgress());
