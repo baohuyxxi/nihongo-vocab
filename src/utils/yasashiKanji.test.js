@@ -2,7 +2,8 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { acceptsAnswer, adaptSession, getLessons, getStats, scopeKey, YASASHI_KANJI_CURRICULUM } from "../adapters/yasashiKanji.js"
 import { YASASHI_KANJI_CHAPTERS } from "../constants/yasashiN3.js"
-import { saveFlashcards, restoreFlashcards, reconcile, recordAnswer, readSnapshot } from "./yasashiKanjiStorage.js"
+import { saveFlashcards, restoreFlashcards, latestSession, sessionKey, progressKey, replaceSession, recordAnswer, readSnapshot } from "./yasashiKanjiStorage.js"
+import { migrateKanjiSessions } from "./migrateKanjiSessions.js"
 import { getTypingProgressKey } from "./typingSession.js"
 
 const request = {
@@ -21,12 +22,14 @@ const response = {
 }
 
 function storage(t) {
-  const values = new Map()
+  const values = {}
   const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage")
-  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
-    getItem: key => values.get(key) ?? null,
-    setItem: (key, value) => values.set(key, value),
-  } })
+  Object.defineProperties(values, {
+    getItem: { value: key => values[key] ?? null },
+    setItem: { writable: true, value: (key, value) => { values[key] = value } },
+    removeItem: { value: key => { delete values[key] } },
+  })
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: values })
   t.after(() => {
     if (original) Object.defineProperty(globalThis, "localStorage", original)
     else delete globalThis.localStorage
@@ -56,7 +59,7 @@ test("server-managed answer bookkeeping counts unique words across directions", 
   assert.deepEqual(session.cards.map(q => q.back), ["lần sau", "次回"])
   assert.throws(() => adaptSession({ ...response, data: {} }, request))
   const pending = new Map(cards.map(q => [q.id, q.itemId]))
-  localStorage.setItem(scopeKey(request), JSON.stringify({ reviewId: session.reviewId }))
+  localStorage.setItem(sessionKey(request.mode), JSON.stringify({ reviewId: session.reviewId }))
   const save = (i, remaining) => recordAnswer({ success: true, data: {
     reviewId: session.reviewId, itemId: "word", itemType: "vocabulary", completed: true, remaining,
   } }, request, session, cards[i], pending)
@@ -65,42 +68,81 @@ test("server-managed answer bookkeeping counts unique words across directions", 
   assert.equal(save(0, 1).reviewedVocabs, 0)
   assert.equal(save(0, 1).completed, false)
   assert.equal(save(1, 0).reviewedVocabs, 1)
-  assert.equal(readSnapshot(scopeKey(request)).progress.completed, true)
+  assert.equal(readSnapshot(sessionKey(request.mode)).progress.completed, true)
 })
 
-test("resume removes confirmed cards and preserves current face and repetition", t => {
+const expiresAt = "2099-01-01T00:00:00Z"
+const questions = cards.map(q => ({ ...q, question: q.front, correct: q.back.meaning, questionId: q.id }))
+
+test("migration picks latest valid deck, preserves face and repeat order, and isolates other sources", t => {
   storage(t)
-  const session = adaptSession(response, request)
-  const key = session.typingSessionId
-  localStorage.setItem(key, JSON.stringify({ list: cards, index: 1, showAnswer: true, repeatMap: { q1: 2 } }))
-  session.cards.shift()
-  reconcile(session)
-  const saved = readSnapshot(key)
-  assert.deepEqual(saved.list.map(q => q.id), ["q1"])
-  assert.equal(saved.index, 0)
-  assert.equal(saved.showAnswer, true)
-  assert.equal(saved.repeatMap.q1, 2)
+  const other = ["typingReviewProgress_v7:other", "n3ReviewSessionData", "yasashi:reviewSession:1",
+    "reviewSessionData", "flashcardProgress", "yasashi-n3-kanji:enabled"]
+  for (const key of other) localStorage.setItem(key, "true")
+  for (const limit of [2, 1, 3]) {
+    const config = { ...request, limit }
+    const reviewId = String(limit).repeat(24)
+    const deckKey = request.curriculum + ":" + reviewId + ":cards"
+    localStorage.setItem(deckKey, JSON.stringify(adaptSession(response, request).cards))
+    localStorage.setItem(scopeKey(config), JSON.stringify({
+      reviewId, request: config, expiresAt, deckKey, updatedAt: limit,
+      progress: response.progress, queue: [limit === 3 ? "invalid" : "q1", "q0"],
+      repeatMap: { q1: 2 }, index: 1, showAnswer: true,
+    }))
+  }
+  localStorage.setItem(getTypingProgressKey(request.curriculum + ":" + "a".repeat(24)), "{}")
+  migrateKanjiSessions()
+  migrateKanjiSessions()
+  const session = latestSession("flashcard")
+  assert.equal(session.request.limit, 2)
+  assert.equal(session.restored.list[session.restored.index].id, "q0")
+  assert.ok(session.restored.showAnswer)
+  assert.equal(session.restored.repeatMap.q1, 2)
+  assert.equal(Object.keys(localStorage).length, other.length + 2)
+  for (const key of other) assert.equal(localStorage.getItem(key), "true")
 })
 
-test("resume keeps fresh choices and only confirmed history", t => {
+test("migrates quiz history and typing drafts, replaces only the requested mode", t => {
   storage(t)
-  const session = { mode: "quiz", typingSessionId: "quiz", questions: [{ id: "q1", choices: ["new"] }] }
-  localStorage.setItem("quiz", JSON.stringify({ history: cards }))
-  reconcile(session)
-  assert.equal(readSnapshot("quiz").index, 1)
-  assert.deepEqual(session.questions[1].choices, ["new"])
+  for (const mode of ["quiz", "typing"]) {
+    const config = { ...request, mode }
+    const reviewId = (mode === "quiz" ? "a" : "b").repeat(24)
+    const oldKey = request.curriculum + ":" + reviewId
+    localStorage.setItem(scopeKey(config), JSON.stringify({ request: config, reviewId, expiresAt,
+      questions: mode === "quiz" ? questions.slice(1) : questions,
+      progress: { ...response.progress, remaining: 1 } }))
+    if (mode === "quiz") localStorage.setItem(oldKey, JSON.stringify({ history: [questions[0]] }))
+    else localStorage.setItem(getTypingProgressKey(oldKey), JSON.stringify({ index: 1, entries: {
+      q0: { submitted: true }, q1: { hints: [0], cells: ["じ"] },
+    } }))
+  }
+  migrateKanjiSessions()
+  assert.equal(Object.keys(localStorage).length, 4)
+  assert.equal(latestSession("quiz").questions.length, 2)
+  assert.equal(readSnapshot(progressKey("quiz")).index, 1)
+  assert.equal(latestSession("typing").pending[0][0], "q1")
+  assert.deepEqual(readSnapshot(progressKey("typing")).entries.q1, { hints: [0], cells: ["じ"] })
+  replaceSession({ request: { ...request, mode: "typing" }, reviewId: "new", expiresAt, questions, progress: response.progress })
+  assert.equal(readSnapshot(progressKey("typing")), null)
+  assert.equal(latestSession("typing").reviewId, "new")
+  assert.equal(latestSession("quiz").questions.length, 2)
 })
 
-test("typing restores by id, retaining hints and drafts", t => {
+test("failed replacement preserves snapshot, completed and expired sessions cannot continue", t => {
   storage(t)
-  const key = getTypingProgressKey("typing")
-  localStorage.setItem(key, JSON.stringify({ index: 1, entries: {
-    q0: { submitted: true }, q1: { hints: [0], cells: ["じ"] },
-  } }))
-  const session = { mode: "typing", typingSessionId: "typing", questions: [cards[1]] }
-  reconcile(session, { questions: cards })
-  assert.equal(readSnapshot(key).index, 1)
-  assert.deepEqual(readSnapshot(key).entries.q1, { hints: [0], cells: ["じ"] })
+  const snapshot = { request, reviewId: "old", expiresAt, cards, progress: response.progress }
+  replaceSession(snapshot)
+  const original = localStorage.setItem
+  localStorage.setItem = (key, value) => {
+    if (key === progressKey("flashcard")) throw new Error("quota")
+    original(key, value)
+  }
+  assert.throws(() => replaceSession({ ...snapshot, reviewId: "new" }, {}))
+  assert.equal(latestSession("flashcard").reviewId, "old")
+  replaceSession({ ...snapshot, expiresAt: "2000-01-01" })
+  assert.equal(latestSession("flashcard"), null)
+  replaceSession({ ...snapshot, progress: { ...response.progress, completed: true } })
+  assert.equal(latestSession("flashcard"), null)
 })
 
 test("typing accepts kana alternatives without splitting Vietnamese meanings", () => {
@@ -124,7 +166,7 @@ test("local flashcards restore order, position, repeat queue and completion by I
     progress: { reviewedVocabs: 0, total: 2, completed: false },
   }
   assert.ok(saveFlashcards(meta, state))
-  const saved = readSnapshot(scopeKey(request))
+  const saved = readSnapshot(progressKey(request.mode))
   assert.equal(saved.list, undefined)
   assert.deepEqual(saved.repeatIds, ["q0"])
   assert.equal(saved.progress.unknown, 1)
@@ -136,7 +178,7 @@ test("local flashcards restore order, position, repeat queue and completion by I
   assert.equal(restoreFlashcards({ ...saved, index: 2 }, session.cards), null)
   saveFlashcards(meta, { ...state, list: [], index: 0,
     progress: { reviewedVocabs: 2, total: 2, completed: true } })
-  const done = restoreFlashcards(readSnapshot(scopeKey(request)), session.cards)
+  const done = restoreFlashcards(readSnapshot(progressKey(request.mode)), session.cards)
   assert.deepEqual(done.list, [])
   assert.equal(done.progress.unknown, 0)
   assert.equal(done.progress.completed, true)
@@ -147,5 +189,5 @@ test("quota failure keeps the queue in memory and reports a non-durable write", 
   const meta = { request: { ...request, limit: 50 }, reviewId: "quota" }
   localStorage.setItem = () => { throw new Error("quota") }
   assert.equal(saveFlashcards(meta, { list: cards, index: 0, repeatMap: {} }), false)
-  assert.deepEqual(readSnapshot(scopeKey(meta.request)).queue, ["q0", "q1"])
+  assert.deepEqual(readSnapshot(progressKey(request.mode)).queue, ["q0", "q1"])
 })

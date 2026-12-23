@@ -140,7 +140,7 @@ function ReviewConfigScreen({ preset }) {
         onContinue
       }
 
-      hasSession={book.active ? Boolean(book.saved?.reviewId && book.saved.request && book.saved.progress?.completed === false) : hasReviewSession}
+      hasSession={book.active ? Boolean(book.saved) : hasReviewSession}
 
     />
 

@@ -1,5 +1,10 @@
-import { requireData, scopeKey, YASASHI_KANJI_CURRICULUM } from "../adapters/yasashiKanji.js"
+import { requireData, YASASHI_KANJI_CURRICULUM } from "../adapters/yasashiKanji.js"
 import { getTypingProgressKey } from "./typingSession.js"
+
+export const sessionKey = mode => YASASHI_KANJI_CURRICULUM + ":session:" + mode
+export const progressKey = mode => mode === "typing"
+  ? getTypingProgressKey(YASASHI_KANJI_CURRICULUM)
+  : YASASHI_KANJI_CURRICULUM + ":progress:" + mode
 
 // Keep a failed write available across in-app navigation, without claiming durability.
 const volatile = new Map()
@@ -35,54 +40,74 @@ export function saveFlashcards(meta, state) {
   const { list, ...settings } = state
   const queue = list.map(card => card.id)
   const repeatIds = queue.filter(id => state.repeatMap[id])
-  return storeFlashcardValue(scopeKey(meta.request), {
+  const key = progressKey("flashcard")
+  const current = readSnapshot(key)
+  if (current && current.reviewId !== meta.reviewId) return false
+  return storeFlashcardValue(key, {
     ...meta, ...settings, queue, repeatIds, updatedAt: Date.now(),
     progress: { ...state.progress, remaining: queue.length, unknown: repeatIds.length },
   })
 }
 
-export function invalidate(request, reviewId) {
-  const key = scopeKey(request)
-  if (readSnapshot(key)?.reviewId === reviewId) localStorage.removeItem(key)
+// Commit the validated replacement before resetting its companion progress.
+// Roll back a partial migration if the second write exceeds the storage quota.
+export function replaceSession(snapshot, progress = null) {
+  const { mode } = snapshot.request
+  const key = sessionKey(mode)
+  const companion = progressKey(mode)
+  const previous = localStorage.getItem(key)
+  localStorage.setItem(key, JSON.stringify(snapshot))
+  try {
+    if (progress) localStorage.setItem(companion, JSON.stringify(progress))
+    else localStorage.removeItem(companion)
+    volatile.delete(companion)
+  } catch (error) {
+    if (previous === null) localStorage.removeItem(key)
+    else localStorage.setItem(key, previous)
+    throw error
+  }
 }
 
-export function reconcile(session, previous) {
-  const key = session.typingSessionId
-  if (session.cards) {
-    const saved = readSnapshot(key)
-    if (!saved?.list?.length) return
-    const pending = new Map(session.cards.map(q => [q.id, q]))
-    const list = []
-    for (const { id } of saved.list) {
-      if (pending.has(id)) list.push(pending.get(id))
-      pending.delete(id)
-    }
-    list.push(...pending.values())
-    const index = list.findIndex(q => q.id === saved.list[saved.index]?.id)
-    localStorage.setItem(key, JSON.stringify({ ...saved, list, index: Math.max(index, 0),
-      showAnswer: index >= 0 && saved.showAnswer }))
-    return
-  }
+export function invalidate(request, reviewId) {
+  const key = sessionKey(request.mode)
+  if (readSnapshot(key)?.reviewId !== reviewId) return
+  localStorage.removeItem(key)
+  localStorage.removeItem(progressKey(request.mode))
+}
 
-  const pending = new Set(session.questions.map(q => q.id))
-  if (session.mode === "quiz") {
-    const history = readSnapshot(key)?.history?.filter(q => !pending.has(q.id)) ?? []
-    session.questions = [...history, ...session.questions]
-    localStorage.setItem(key, JSON.stringify({ sessionKey: key, history, index: history.length }))
-    return
+export function restoreSession(snapshot, detail, allowCompleted = false) {
+  const { request, reviewId, expiresAt, progress } = snapshot ?? {}
+  if (!isKanjiBook(request) || !reviewId || !request.selections?.length ||
+      !request.directions?.length || !progress || !(Date.parse(expiresAt) > Date.now())) return null
+  const { mode } = request
+  if (mode === "flashcard") {
+    const { cards, navigationKey } = snapshot
+    if (!Array.isArray(cards) || !cards.length || cards.length !== progress.total ||
+        (!detail && cards.some(card => !card?.id || !card.front || !card.back))) return null
+    const restored = detail && restoreFlashcards(detail, cards)
+    if (detail && (detail.reviewId !== reviewId || !restored)) return null
+    const current = restored?.progress ?? progress
+    if (current.completed !== (current.remaining === 0) || (current.completed && !allowCompleted)) return null
+    return { ...snapshot, progress: current, mode, restored, typingSessionId: progressKey(mode),
+      flashMeta: { reviewId, navigationKey } }
   }
+  const { questions } = snapshot
+  if (!Array.isArray(questions) || !questions.length || progress.completed ||
+      !questions.every(q => q?.id && q.itemId && q.question && q.correct)) return null
+  if (snapshot.completedIds && !Array.isArray(snapshot.completedIds)) return null
+  const completed = new Set(snapshot.completedIds)
+  const pending = questions.filter(q => !completed.has(q.id)).map(q => [q.id, q.itemId])
+  if (pending.length !== progress.remaining || !pending.length || detail?.completed) return null
+  const history = mode === "quiz" ? detail?.history ?? [] : []
+  if (!Array.isArray(history) || history.some(q => !q?.id)) return null
+  return { ...snapshot, mode, questions: history.concat(questions), pending,
+    typingSessionId: mode === "typing" ? YASASHI_KANJI_CURRICULUM : progressKey(mode) }
+}
 
-  const typingKey = getTypingProgressKey(key)
-  const saved = readSnapshot(typingKey)
-  if (!saved?.entries || !previous?.questions) return
-  const currentId = previous.questions[saved.index]?.id
-  const done = previous.questions.filter(q => !pending.has(q.id) && saved.entries[q.id]?.submitted)
-  for (const id of pending) {
-    if (saved.entries[id]?.submitted) delete saved.entries[id]
-  }
-  const index = session.questions.findIndex(q => q.id === currentId)
-  session.questions = [...done, ...session.questions]
-  localStorage.setItem(typingKey, JSON.stringify({ ...saved, completed: false, index: done.length + Math.max(0, index) }))
+export function latestSession(mode, allowCompleted = false) {
+  const snapshot = readSnapshot(sessionKey(mode))
+  if (snapshot?.request?.mode !== mode) return null
+  return restoreSession(snapshot, readSnapshot(progressKey(mode)), allowCompleted)
 }
 
 export function recordAnswer(response, request, session, question, pending) {
@@ -90,7 +115,7 @@ export function recordAnswer(response, request, session, question, pending) {
   requireData(response?.success && data?.completed === true && data.reviewId === session.reviewId &&
     data.itemId === question.itemId && data.itemType === question.itemType &&
     Number.isInteger(data.remaining) && data.remaining >= 0)
-  const key = scopeKey(request)
+  const key = sessionKey(request.mode)
   const saved = readSnapshot(key)
   requireData(saved?.reviewId === session.reviewId)
   const next = new Map(pending)
@@ -100,7 +125,7 @@ export function recordAnswer(response, request, session, question, pending) {
   }
   const progress = { ...session.progress, remaining: data.remaining, completed: data.remaining === 0,
     reviewedVocabs: session.progress.selectedVocabs - new Set(next.values()).size }
-  const snapshot = { ...saved, progress }
+  const snapshot = { ...saved, progress, updatedAt: Date.now() }
   if (session.mode === "typing") {
     snapshot.completedIds = [...(saved.completedIds ?? []), question.id]
   }

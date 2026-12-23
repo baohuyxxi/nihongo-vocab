@@ -60,6 +60,7 @@ const createInitialState = (
   questions,
   sessionKey,
   progressStorageKey = STORAGE_KEY,
+  serverManaged = false,
 ) => {
   const saved = readSavedProgress(sessionKey, progressStorageKey);
 
@@ -84,7 +85,7 @@ const createInitialState = (
   ).length;
 
   const index = Math.min(
-    Math.max(0, Number(saved.index) || 0),
+    serverManaged ? history.length : Math.max(0, Number(saved.index) || 0),
     questions.length
   );
 
@@ -174,7 +175,7 @@ function QuizReviewSession({
   sessionKey,
 }) {
   const [state, setState] = useState(() =>
-    createInitialState(questions, sessionKey, progressStorageKey)
+    createInitialState(questions, sessionKey, progressStorageKey, Boolean(onResult))
   );
 
   const [showReviewPanel, setShowReviewPanel] =
