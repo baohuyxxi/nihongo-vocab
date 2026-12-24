@@ -15,3 +15,8 @@ export const saveKanjiAnswer = body => api.post("/kanji/review-session/complete"
 export const getCurriculumEntries = params => api.get('/kanji-curriculum/entries', { params });
 export const getKanjiSession = params => api.get('/kanji/review-session', { params, headers: headers() });
 export const completeKanjiQuestion = body => api.post('/kanji/review-session/complete', body, { headers: headers() });
+
+export const saveSouWords = ({ week, day }, words, deleting, adminKey) =>
+  api.post("/kanji-curriculum/import", {
+    curriculum: SOU_MATOME_CURRICULUM, week, day, action: deleting ? "unlinkWords" : "saveWords", words,
+  }, { headers: { "x-admin-key": adminKey } })

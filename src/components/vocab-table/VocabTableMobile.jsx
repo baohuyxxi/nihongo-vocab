@@ -1,19 +1,7 @@
 import VocabRowMobile from "./VocabRowMobile"
 
-export default function VocabTableMobile({ rows, onChange, onKanaChange }) {
-  return (
-    <table className="md:hidden w-full border-collapse">
-      <tbody>
-        {rows.map((row, i) => (
-          <VocabRowMobile
-            key={i}
-            index={i}
-            row={row}
-            onChange={onChange}
-            onKanaChange={onKanaChange}
-          />
-        ))}
-      </tbody>
-    </table>
-  )
+export default function VocabTableMobile({ rows, columns, edit }) {
+  return <div className="word-list">{rows.map((row, index) =>
+    <VocabRowMobile key={row._id || row._key} row={row} index={index} edit={edit} columns={columns} />
+  )}</div>
 }

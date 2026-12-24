@@ -1,3 +1,4 @@
+import { fieldValue } from "../../utils/vocabTable"
 import JapaneseSpeechButton from "../JapaneseSpeechButton"
 import JPTableInput from "../JPTableInput"
 import { useEffect, useRef, useState } from "react"
@@ -38,7 +39,7 @@ export function TdInput({ value, onChange, label, className = "" }) {
 }
 
 function VocabularyAudioButton({ row }) {
-  const text = row.hiragana || row.katakana || row.kanji || ""
+  const text = fieldValue(row, "kana") || row.kanji || ""
   return <JapaneseSpeechButton text={text} />
 }
 
@@ -142,6 +143,7 @@ export function TdImage({ value, onChange }) {
           {preview ? (
             <>
               <img
+                loading="lazy"
                 src={preview}
                 alt=""
                 className="vocab-thumbnail"

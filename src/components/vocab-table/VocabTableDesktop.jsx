@@ -1,59 +1,23 @@
 import VocabRowDesktop from "./VocabRowDesktop"
+import { labels } from "../../utils/vocabTable"
 
-export default function VocabTableDesktop({
-  rows,
-  onChange,
-  onKanaChange,
-}) {
-  return (
-    <table className="vocab-data-table" aria-label="Bảng từ vựng">
-      <colgroup>
-        <col className="vocab-col-number" />
-        <col className="vocab-col-kana" />
-        <col className="vocab-col-phonetic" />
-        <col className="vocab-col-kanji" />
-        <col className="vocab-col-han-viet" />
-        <col className="vocab-col-pos" />
-        <col className="vocab-col-english" />
-        <col />
-        <col className="vocab-col-media" />
-        <col className="vocab-col-media" />
-      </colgroup>
+const widths = { kana: 176, image: 80, meaning: 210, "example.jp": 210, "example.vi": 210, phoneticVi: 154 }
 
-      <thead>
-        <tr>
-          <Th>STT</Th>
-          <Th>Hiragana / Katakana</Th>
-          <Th>Phiên âm</Th>
-          <Th>Kanji</Th>
-          <Th>Hán Việt</Th>
-          <Th>Từ loại</Th>
-          <Th>Tiếng Anh</Th>
-          <Th>Nghĩa</Th>
-          <Th>Hình ảnh</Th>
-          <Th>Âm thanh</Th>
-        </tr>
-      </thead>
-
-      <tbody>
-        {rows.map((row, i) => (
-          <VocabRowDesktop
-            key={row._id ?? i}
-            index={i}
-            row={row}
-            onChange={onChange}
-            onKanaChange={onKanaChange}
-          />
-        ))}
-      </tbody>
-    </table>
-  )
-}
-
-function Th({ children }) {
-  return (
-    <th scope="col">
-      {children}
-    </th>
-  )
+export default function VocabTableDesktop({ rows, columns, ...actions }) {
+  const minimum = 180 + columns.reduce((sum, key) => sum + (widths[key] || 128), 0)
+  return <table className="vocab-data-table" style={{ minWidth: minimum }} aria-label="Bảng từ vựng">
+    <colgroup>
+      <col className="vocab-col-number" />
+      {columns.map(key => <col key={key} style={{ width: key === "meaning" ? undefined : widths[key] || 128 }} />)}
+      <col className="vocab-col-media" /><col className="vocab-col-media" />
+    </colgroup>
+    <thead><tr>
+      <th scope="col">STT</th>
+      {columns.map(key => <th scope="col" key={key}>{labels[key]}</th>)}
+      <th scope="col">Loa</th><th scope="col">Sửa</th>
+    </tr></thead>
+    <tbody>{rows.map((row, index) =>
+      <VocabRowDesktop key={row._id || row._key} row={row} index={index} columns={columns} {...actions} />
+    )}</tbody>
+  </table>
 }
