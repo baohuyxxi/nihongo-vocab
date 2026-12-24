@@ -68,3 +68,5 @@ export const getVocabByUnit = (unit, n3Topic = "") => {
     },
   });
 };
+export const getVocabCurriculum = params => api.get("/vocab/curriculum", { params })
+export const deleteVocab = id => api.delete("/vocab/" + encodeURIComponent(id))

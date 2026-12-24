@@ -1,101 +1,39 @@
-import { useEffect, useRef } from "react"
-import { TdAudioM, TdInputM, TdJPInputM } from "./cells"
+import { memo, useState } from "react"
+import { ChevronDown, ChevronUp, Pencil } from "lucide-react"
+import { displayValue, labels } from "../../utils/vocabTable"
+import { TdAudioM } from "./cells"
 
-export default function VocabRowMobile({
-  index,
-  row,
-  onChange,
-  onKanaChange,
-}) {
-  const meaningRef = useRef(null)
+const primary = ["kana", "kanji", "meaning"]
 
-  const autoResize = () => {
-    const el = meaningRef.current
-    if (!el) return
-    el.style.height = "auto"
-    el.style.height = el.scrollHeight + "px"
+function VocabRowMobile({ row, index, columns, edit, preview = false }) {
+  const [open, setOpen] = useState(false)
+  const expanded = preview || open
+  const detail = columns.filter(key => !primary.includes(key) && displayValue(row, key))
+  const brief = primary.filter(key => columns.includes(key) && displayValue(row, key))
+  const summary = brief.length ? brief : detail.splice(0, 1)
+  const toggle = () => !preview && setOpen(value => !value)
+  const render = key => {
+    const value = displayValue(row, key)
+    if (key === "image") return <img key={key} loading="lazy" src={value} alt="Minh họa từ vựng" />
+    if (primary.includes(key)) return <p key={key} lang={key === "meaning" ? "vi" : "ja"} className={"word-" + key}>{value}</p>
+    return <div key={key}><dt>{labels[key]}</dt><dd lang={key === "example.jp" ? "ja" : undefined}>{value}</dd></div>
   }
-
-  useEffect(() => {
-    autoResize()
-  }, [row.meaning])
-
-  return (
-    <>
-      {/* ===== 1 WORD GROUP ===== */}
-      <tr>
-        <td colSpan={4} className="p-0">
-          <div
-            className="
-              border border-gray-300
-              rounded-lg
-              p-2
-              space-y-1
-              bg-white
-            "
-          >
-            {/* ===== ROW 1: KANA + PHONETIC + AUDIO ===== */}
-            <div className="grid grid-cols-[1fr_1fr_auto] gap-1">
-              <TdJPInputM
-                value={row.hiragana || row.katakana}
-                onChange={(v) => onKanaChange(index, v)}
-                compact
-              />
-
-              <TdInputM
-                value={row.phoneticVi}
-                placeholder="Phiên âm"
-                onChange={(v) => onChange(index, "phoneticVi", v)}
-                compact
-              />
-
-              <TdAudioM row={row} />
-            </div>
-
-            {/* ===== ROW 2: KANJI + HÁN VIỆT ===== */}
-            <div className="grid grid-cols-2 gap-1">
-              <TdInputM
-                value={row.kanji}
-                placeholder="Kanji"
-                onChange={(v) => onChange(index, "kanji", v)}
-                compact
-              />
-              <TdInputM
-                value={row.hanViet}
-                placeholder="Hán Việt"
-                onChange={(v) => onChange(index, "hanViet", v)}
-                compact
-              />
-            </div>
-
-            {/* ===== ROW 3: MEANING ===== */}
-            <textarea
-              ref={meaningRef}
-              className="
-                w-full
-                resize-none
-                overflow-hidden
-                bg-transparent
-                outline-none
-                border border-gray-200
-                rounded
-                px-2 py-1.5
-                text-xl
-                leading-7
-                whitespace-pre-wrap
-                break-words
-                focus:bg-blue-50
-              "
-              placeholder="Nghĩa"
-              value={row.meaning || ""}
-              onChange={(e) => {
-                onChange(index, "meaning", e.target.value)
-                requestAnimationFrame(autoResize)
-              }}
-            />
-          </div>
-        </td>
-      </tr>
-    </>
-  )
+  return <article className="word-card" onClick={event => {
+    if (!event.target.closest("button, a") && detail.length) toggle()
+  }}>
+    <div className="word-summary">
+      <span className="word-number">{row.order || index + 1}</span>
+      <div className="min-w-0">{summary.length ? summary.map(key => primary.includes(key) ? render(key) :
+        <dl key={key}>{render(key)}</dl>) : <span className="theme-muted">Không có trường hiển thị</span>}</div>
+      {!preview && <TdAudioM row={row} />}
+    </div>
+    {expanded && detail.length > 0 && <dl className="word-details">{detail.map(render)}</dl>}
+    {!preview && <footer>
+      {detail.length > 0 && <button className="vocab-control" aria-expanded={open} onClick={toggle}>
+        {open ? <ChevronUp size={16} /> : <ChevronDown size={16} />}{open ? "Thu gọn" : "Chi tiết"}
+      </button>}
+      <button className="vocab-control ml-auto" onClick={() => edit(row)}><Pencil size={15} />Chỉnh sửa</button>
+    </footer>}
+  </article>
 }
+export default memo(VocabRowMobile)

@@ -1,376 +1,180 @@
-
-import { useCallback, useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
-
-import {
-  getVocabByLesson,
-  getVocabByTopic,
-  getVocabByUnit,
-  bulkSaveVocab,
-  bulkCreateVocab,
-} from "../../services/vocab.service";
-
-import VocabTable from "../../components/vocab-table/VocabTable";
-import { BookOpen, ChevronLeft, ChevronRight, Save } from "lucide-react";
-import { TOPICS } from "../../constants/topics";
-import { N3_TOPICS } from "../../constants/n3Units";
-import "./VocabularyTable.css";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react"
+import { useSearchParams } from "react-router-dom"
+import { BookOpen, Save, SlidersHorizontal } from "lucide-react"
+import { getVocabByTopic, getVocabCurriculum, bulkSaveVocab, bulkCreateVocab, deleteVocab } from "../../services/vocab.service"
+import { getCurriculumEntries, saveSouWords } from "../../services/kanjiCurriculum.service"
+import useLocalStorage from "../../hooks/useLocalStorage"
+import VocabTable from "../../components/vocab-table/VocabTable"
+import VocabEditor from "../../components/vocab-table/VocabEditor"
+import VocabDialog from "../../components/vocab-table/VocabDialog"
+import VocabDisplay from "../../components/vocab-table/VocabDisplay"
+import VocabFilters from "../../components/vocab-table/VocabFilters"
+import { blankWord, displayValue, fields, souRows, supported, tableScope, updateField, visibility,
+  visibilityKey, wordBatches } from "../../utils/vocabTable"
+import { N3_TOPICS } from "../../constants/n3Units"
+import "./VocabularyTable.css"
 
 export default function VocabularyTable() {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [params, navigate] = useSearchParams()
+  const scope = useMemo(() => tableScope(params), [params])
+  const [settings, setSettings] = useLocalStorage(visibilityKey, {})
+  const visible = useMemo(() => visibility(settings), [settings])
+  return <WordList key={JSON.stringify(scope)} scope={scope} navigate={navigate}
+    visible={visible} setVisible={setSettings} />
+}
 
-  const lesson = Number(searchParams.get("lesson")) || 1;
-  const topic = searchParams.get("topic") || "";
-  const unit = Number(searchParams.get("unit")) || 0;
+const normalize = value => String(value).normalize("NFKC").toLowerCase().trim()
+const errorMessage = error => error.response?.data?.message || error.message || "Không thể xử lý từ vựng."
 
-  const [rows, setRows] = useState([]);
-  const [dirty, setDirty] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const [saved, setSaved] = useState(false);
+async function fetchRows(scope) {
+  if (scope.source === "sou_matome") {
+    const res = await getCurriculumEntries({ week: scope.week, day: scope.day })
+    return souRows(res.data)
+  }
+  if (scope.topic) {
+    const res = await getVocabByTopic(scope.topic)
+    return res.data.filter(row => !row.source || ["minna", "custom"].includes(row.source))
+  }
+  const res = await getVocabCurriculum(scope)
+  return res.data.filter(row => row.source === scope.source && row.lesson === scope.lesson &&
+    (!scope.chapter || row.chapter === scope.chapter))
+}
 
-  const currentUnit = N3_TOPICS.find(
-    (item) => item.unit === unit,
-  );
-
-  /* =========================
-     LOAD DATA
-  ========================= */
-
-  const fetchVocabs = useCallback(() => {
-    if (unit) {
-      return getVocabByUnit(unit);
-    }
-
-    if (topic) {
-      return getVocabByTopic(topic);
-    }
-
-    return getVocabByLesson(lesson);
-  }, [lesson, topic, unit]);
-
-  const loadData = async () => {
-    const res = await fetchVocabs();
-
-    setRows(res.data || []);
-    setDirty(false);
-  };
+function mergeSavedRows(rows, submitted, saved) {
+  const replacements = new Map(submitted.map((r, i) => [r._id || r._key, saved[i]]))
+  const next = rows.map(row => {
+    const id = row._id || row._key
+    const updated = replacements.get(id)
+    replacements.delete(id)
+    return updated || row
+  })
+  return next.concat([...replacements.values()])
+}
+function WordList({ scope, navigate, visible, setVisible }) {
+  const sou = scope.source === "sou_matome"
+  const [rows, setRows] = useState([])
+  const nextId = useRef(0)
+  const [loadError, setLoadError] = useState("")
+  const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState("")
+  const [saved, setSaved] = useState(false)
+  const [search, setSearch] = useState("")
+  const [display, setDisplay] = useState(false)
+  const [editor, edit] = useState(null)
+  const [pending, setPending] = useState(null)
+  const columns = useMemo(() => fields.filter(key => visible[key] && supported(key, sou)), [visible, sou])
+  const query = useDeferredValue(normalize(search))
+  const filtered = useMemo(() => query ? rows.filter(row => row._dirty ||
+    fields.some(key => key !== "image" && normalize(displayValue(row, key)).includes(query))) : rows, [rows, query])
+  const dirty = rows.some(row => row._dirty)
+  const unit = scope.source === "mimi_kara" && N3_TOPICS.find(t => t.unit === scope.lesson)
 
   useEffect(() => {
-    let cancelled = false;
+    let cancelled = false
+    const timer = setTimeout(() => {
+      fetchRows(scope).then(data => { if (!cancelled) setRows(data) })
+        .catch(err => { if (!cancelled) setLoadError(errorMessage(err)) })
+        .finally(() => { if (!cancelled) setLoading(false) })
+    }, 0)
+    return () => { clearTimeout(timer); cancelled = true }
+  }, [scope])
 
-    const fetchData = async () => {
-      setLoading(true);
-      setError("");
-      setSaved(false);
+  const change = params => {
+    const next = tableScope(new URLSearchParams(params))
+    if (JSON.stringify(next) === JSON.stringify(scope)) return
+    if (!dirty || window.confirm("Bỏ các thay đổi chưa lưu và chuyển bộ lọc?")) navigate(next)
+  }
+  const update = useCallback((id, key, value) => {
+    setRows(old => old.map(row => (row._id || row._key) === id
+      ? { ...updateField(row, key, value), _dirty: true } : row))
+    setSaved(false)
+  }, [])
+  function add(inline) {
+    const row = { ...blankWord(scope, rows), _key: "draft-" + ++nextId.current }
+    if (inline) {
+      setRows(old => [...old, row])
+      setSearch("")
+    } else edit(row)
+    setSaved(false)
+  }
 
-      try {
-        const res = await fetchVocabs();
-
-        if (cancelled) return;
-
-        setRows(res.data || []);
-        setDirty(false);
-      } catch (err) {
-        if (cancelled) return;
-
-        console.error("Load vocab error:", err);
-
-        setRows([]);
-        setError(
-          err.message || "Không thể tải từ vựng",
-        );
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
+  async function persist(changes, deleting = false, adminKey) {
+    if (busy || !changes.length) return
+    setError("")
+    setSaved(false)
+    if (!deleting && changes.some(r => !r.meaning?.trim() || (sou && (!r.kanji?.trim() || !r.hiragana?.trim())))) {
+      setError(sou ? "Cần nhập từ tiếng Nhật, Hiragana và nghĩa." : "Vui lòng nhập nghĩa tiếng Việt.")
+      return
+    }
+    if (sou && !adminKey) { setPending({ changes, deleting }); return }
+    setPending(null)
+    setBusy(true)
+    try {
+      if (deleting) {
+        const id = changes[0]._id
+        if (sou) await saveSouWords(scope, [{ _id: id }], true, adminKey)
+        else await deleteVocab(id)
+        setRows(old => old.filter(r => r._id !== id))
+      } else {
+        const groups = sou ? [changes] : [changes.filter(r => r._id), changes.filter(r => !r._id)]
+        const batches = groups.flatMap(group => wordBatches(group, sou))
+        for (const batch of batches) {
+          let stored
+          if (sou) {
+            const res = await saveSouWords(scope, batch.payload, false, adminKey)
+            stored = souRows([{ vocabularyIds: res.data }])
+          } else if (batch.rows[0]._id) {
+            await bulkSaveVocab(batch.payload)
+            stored = batch.payload
+          } else {
+            stored = (await bulkCreateVocab(batch.payload)).data
+          }
+          if (stored?.length !== batch.rows.length || stored.some(row => !row._id)) {
+            throw new Error("Phản hồi lưu không đầy đủ. Hãy kiểm tra lại danh sách.")
+          }
+          setRows(old => mergeSavedRows(old, batch.rows, stored))
         }
       }
-    };
+      edit(null)
+      setSaved(true)
+    } catch (err) { setError(errorMessage(err)) }
+    finally { setBusy(false) }
+  }
 
-    fetchData();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [fetchVocabs]);
-
-  /* =========================
-     HANDLERS
-  ========================= */
-
-  const handleChange = useCallback((index, key, value) => {
-    setRows((prev) =>
-      prev.map((r, i) =>
-        i === index
-          ? { ...r, [key]: value, _dirty: true }
-          : r,
-      ),
-    );
-
-    setDirty(true);
-    setSaved(false);
-  }, []);
-
-  const handleAddRow = () => {
-    setRows((prev) => [
-      ...prev,
-      {
-        lesson: unit || topic ? undefined : lesson,
-        topic: unit ? undefined : topic || undefined,
-
-        ...(unit && {
-          level: "N3",
-          unit,
-          n3Type: "main",
-        }),
-
-        hiragana: "",
-        katakana: "",
-        phoneticVi: "",
-        kanji: "",
-        hanViet: "",
-        meaning: "",
-
-        _new: true,
-        _dirty: true,
-      },
-    ]);
-
-    setDirty(true);
-    setSaved(false);
-  };
-
-  const handleSave = async () => {
-    if (!dirty || saving || loading) return;
-
-    setSaving(true);
-    setError("");
-    setSaved(false);
-
-    try {
-      const edited = rows.filter(
-        (r) => r._dirty && !r._new,
-      );
-
-      const created = rows.filter(
-        (r) => r._new,
-      );
-
-      if (edited.length) {
-        await bulkSaveVocab(edited);
-      }
-
-      if (created.length) {
-        await bulkCreateVocab(created);
-      }
-
-      await loadData();
-      setSaved(true);
-    } catch (err) {
-      console.error("Save vocab error:", err);
-
-      setError(
-        err.message || "Lưu từ vựng thất bại",
-      );
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  /* =========================
-     NAVIGATION
-  ========================= */
-
-  const changeFilter = (params) => {
-    if (saving || new URLSearchParams(params).toString() === searchParams.toString()) return;
-    if (dirty && !window.confirm("Bạn có thay đổi chưa lưu. Bạn muốn chuyển bộ lọc và bỏ các thay đổi này?")) return;
-    setSearchParams(params);
-  };
-
-  const changeLesson = (value) => {
-    const next = Math.min(50, Math.max(1, value));
-
-    changeFilter({
-      lesson: String(next),
-    });
-  };
-
-  const changeTopic = (value) => {
-    changeFilter(
-      value
-        ? { topic: value }
-        : { lesson: String(lesson) },
-    );
-  };
-
-  const changeUnit = (value) => {
-    const next = Number(value);
-
-    changeFilter(
-      next
-        ? { unit: String(next) }
-        : { lesson: String(lesson) },
-    );
-  };
-
-  /* =========================
-     UI
-  ========================= */
-
-  return (
-    <div className="vocab-table-page">
-      <h1 className="vocab-page-title">
-        <BookOpen size={21} aria-hidden="true" />
-        Bảng từ vựng
-      </h1>
-
-      {/* CONTROL */}
-      <div className="vocab-toolbar">
-
-        {/* LESSON PREVIOUS */}
-        <button
-          type="button"
-          onClick={() => changeLesson(lesson - 1)}
-          disabled={saving || !!topic || !!unit || lesson <= 1}
-          aria-label="Bài trước"
-          className="vocab-control vocab-icon-control"
-        >
-          <ChevronLeft size={18} />
-        </button>
-
-        {/* LESSON SELECT */}
-        <select
-          value={topic || unit ? "" : lesson}
-          onChange={(e) =>
-            changeLesson(Number(e.target.value))
-          }
-          className="vocab-control vocab-filter"
-          aria-label="Bài học Minna"
-          disabled={saving}
-        >
-          <option value="" disabled>
-            -- Chọn bài --
-          </option>
-
-          {Array.from(
-            { length: 50 },
-            (_, i) => i + 1,
-          ).map((l) => (
-            <option key={l} value={l}>
-              Bài {l}
-            </option>
-          ))}
-        </select>
-
-        {/* LESSON NEXT */}
-        <button
-          type="button"
-          onClick={() => changeLesson(lesson + 1)}
-          disabled={saving || !!topic || !!unit || lesson >= 50}
-          aria-label="Bài sau"
-          className="vocab-control vocab-icon-control"
-        >
-          <ChevronRight size={18} />
-        </button>
-
-        {/* MINNA TOPIC */}
-        <select
-          value={topic}
-          onChange={(e) =>
-            changeTopic(e.target.value)
-          }
-          className="vocab-control vocab-filter"
-          aria-label="Topic"
-          disabled={saving}
-        >
-          <option value="">
-            -- Topic --
-          </option>
-
-          {TOPICS.map((t) => (
-            <option key={t.key} value={t.key}>
-              {t.label}
-            </option>
-          ))}
-        </select>
-
-        {/* N3 UNIT */}
-        <select
-          value={unit}
-          onChange={(e) =>
-            changeUnit(e.target.value)
-          }
-          className="vocab-control vocab-filter"
-          aria-label="N3 Unit"
-          disabled={saving}
-        >
-          <option value={0}>
-            -- N3 Unit --
-          </option>
-
-          {N3_TOPICS.map((item) => (
-            <option
-              key={item.unit}
-              value={item.unit}
-            >
-              Unit {item.unit} - {item.label}
-            </option>
-          ))}
-        </select>
-
-        {/* SAVE */}
-        <button
-          type="button"
-          onClick={handleSave}
-          disabled={!dirty || saving || loading}
-          className="vocab-control vocab-save"
-          aria-busy={saving}
-        >
-          <Save size={16} aria-hidden="true" />
-          {saving ? "Đang lưu..." : "Lưu"}
-        </button>
+  return <div className="vocab-table-page">
+    <h1 className="vocab-page-title"><BookOpen size={21} />Bảng từ vựng</h1>
+    <div className="vocab-toolbar">
+      <VocabFilters scope={scope} change={change} busy={busy} />
+      <div className="word-search">
+        <input type="search" aria-label="Tìm kiếm" placeholder="Tìm từ vựng…" value={search}
+          onChange={e => setSearch(e.target.value)} />
+        <button className="vocab-control" onClick={() => setDisplay(true)}><SlidersHorizontal size={16} />Hiển thị</button>
       </div>
-
-      {/* ERROR */}
-      {error && (
-        <div role="alert" className="vocab-message vocab-error">
-          {error}
-        </div>
-      )}
-      {saved && <p role="status" className="vocab-message vocab-success">Đã lưu từ vựng.</p>}
-
-      {/* N3 UNIT INFO */}
-      {!!unit && currentUnit && (
-        <div className="vocab-unit">
-          <span className="font-semibold">
-            Unit {currentUnit.unit}
-          </span>
-
-          {" — "}
-          {currentUnit.label}
-
-          {currentUnit.meaning && (
-            <>
-              {" — "}
-              {currentUnit.meaning}
-            </>
-          )}
-        </div>
-      )}
-
-      {/* TABLE */}
-      {loading ? (
-        <div role="status" className="vocab-message vocab-unit">
-          Đang tải từ vựng...
-        </div>
-      ) : (
-        <VocabTable
-          rows={rows}
-          onChange={handleChange}
-          onAddRow={handleAddRow}
-        />
-      )}
+      <span className="vocab-message" aria-live="polite">{filtered.length}{query && " / " + rows.length} từ</span>
+      {!dirty && !busy && !loading && !loadError &&
+        <button className="vocab-control vocab-primary word-mobile-only" onClick={() => add(false)}>+ Thêm từ</button>}
+      <button className={dirty || busy ? "vocab-control vocab-save" : "vocab-control vocab-save word-desktop-only"} disabled={!dirty || busy || loading}
+        onClick={() => persist(rows.filter(r => r._dirty))}><Save size={16} />{busy ? "Đang lưu…" : "Lưu"}</button>
     </div>
-  );
+    {unit && <p className="vocab-unit">Unit {unit.unit} — {unit.label} · {unit.meaning}</p>}
+    {error && !editor && <div role="alert" className="vocab-message vocab-error">{error}</div>}
+    {saved && !dirty && <p role="status" className="vocab-message vocab-success">Đã lưu từ vựng.</p>}
+    {loadError ? <p role="alert" className="vocab-message vocab-error">{loadError}</p> : loading ? <p role="status">Đang tải từ vựng…</p> :
+      <VocabTable rows={filtered} columns={columns} edit={edit} onChange={update} onAddRow={add} busy={busy} sou={sou} />}
+    {display && <VocabDisplay visible={visible} setVisible={setVisible} columns={columns}
+      row={filtered[0] || rows[0]} sou={sou} close={() => setDisplay(false)} />}
+    {editor && <VocabEditor row={editor} sou={sou} busy={busy} error={error}
+      close={() => { edit(null); setError("") }} save={draft => persist([draft])}
+      remove={row => { if (window.confirm(sou ? "Gỡ từ khỏi ngày đang chọn?" : "Xóa từ vựng này?")) persist([row], true) }} />}
+    {pending && <VocabDialog title="Xác nhận thay đổi Sou Matome" close={() => setPending(null)}>
+      <form onSubmit={e => {
+        e.preventDefault()
+        persist(pending.changes, pending.deleting, e.currentTarget.elements.admin.value.trim())
+      }}>
+        <label className="word-editor">Khóa quản trị<input type="password" name="admin" required autoComplete="off" /></label>
+        <footer><button className="vocab-control vocab-primary">Xác nhận</button></footer>
+      </form>
+    </VocabDialog>}
+  </div>
 }
