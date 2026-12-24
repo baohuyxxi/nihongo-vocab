@@ -1,3 +1,4 @@
+import SeasonalSettings from "../../seasonal/SeasonalSettings"
 import { useNavigate } from "react-router-dom"
 import {
     BookOpen,
@@ -7,6 +8,7 @@ import {
 } from "lucide-react"
 import { useTheme } from "../../hooks/useTheme"
 import JapaneseTtsSettings from "./JapaneseTtsSettings"
+import SettingsFooter from "./SettingsFooter"
 
 export default function SettingsPage() {
     const navigate = useNavigate()
@@ -70,6 +72,7 @@ export default function SettingsPage() {
             </section>
 
             <JapaneseTtsSettings />
+            <SeasonalSettings />
 
             {options.map((option) => {
                 const Icon = option.icon
@@ -119,6 +122,7 @@ export default function SettingsPage() {
                     </div>
                 )
             })}
+            <SettingsFooter />
         </div>
     )
 }

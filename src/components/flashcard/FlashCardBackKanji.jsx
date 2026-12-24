@@ -1,15 +1,10 @@
 import { observeTextSize } from "../../utils/observeTextSize";
 
-import {
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { useLayoutEffect, useRef } from "react";
 
 import VietnameseTextAutoFit from "../VietnameseTextAutoFit";
 
 const MAX_SIZE = 82;
-const MIN_SIZE = 30;
 const STEP = 2;
 
 const getText = (...values) => {
@@ -35,8 +30,6 @@ export default function FlashCardBackKanji({
   const jpRef = useRef(null);
   const wrapperRef = useRef(null);
 
-  const [fontSize, setFontSize] = useState(MAX_SIZE);
-
   const japaneseText = getText(
     back?.hiragana,
     back?.word,
@@ -60,27 +53,37 @@ export default function FlashCardBackKanji({
     if (!el || !wrapper) return;
 
     const fitText = () => {
-      let size = MAX_SIZE;
+      const available = wrapper.clientWidth;
+      if (!available) return;
 
+      // Measure the unbroken word, excluding the space reserved for the speaker.
+      el.style.fontSize = `${MAX_SIZE}px`;
+      const style = getComputedStyle(el);
+      const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+      const width = el.offsetWidth - padding;
+      const room = available - padding;
+      if (room <= 0 || width <= 0) return;
+
+      const fitWidth = MAX_SIZE * room / width;
+      let size = Math.min(MAX_SIZE, Math.floor(fitWidth / STEP) * STEP);
+      if (size < 30) size = MAX_SIZE * (room - 1) / width;
       el.style.fontSize = `${size}px`;
 
-      while (
-        size > MIN_SIZE &&
-        (
-          el.scrollHeight > wrapper.clientHeight ||
-          el.scrollWidth > wrapper.clientWidth
-        )
-      ) {
-        size -= STEP;
+      // Preserve the existing height constraint without forcing a 30px minimum.
+      while (size > STEP && (el.scrollHeight > wrapper.clientHeight || el.offsetWidth > available)) {
+        size = Math.ceil(size / STEP) * STEP - STEP;
         el.style.fontSize = `${size}px`;
       }
-
-      setFontSize(size);
     };
 
     fitText();
 
-    return observeTextSize(wrapper, fitText);
+    const stop = observeTextSize(wrapper, fitText);
+    document.fonts?.addEventListener("loadingdone", fitText);
+    return () => {
+      stop();
+      document.fonts?.removeEventListener("loadingdone", fitText);
+    };
   }, [japaneseText]);
 
   if (!back) return null;
@@ -130,16 +133,10 @@ export default function FlashCardBackKanji({
       >
         <span
           ref={jpRef}
-          style={{
-            fontSize,
-            fontWeight: 400,
-            lineHeight: 1.2,
-            overflowWrap: "anywhere",
-            wordBreak: "break-word",
-          }}
+          lang="ja"
+          style={{ lineHeight: 1.2, WebkitTextSizeAdjust: "100%" }}
           className="
-            whitespace-normal
-            break-words
+            w-max shrink-0 whitespace-nowrap
             px-8 sm:px-12
             text-center
             font-normal

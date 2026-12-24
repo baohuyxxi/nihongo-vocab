@@ -1,3 +1,4 @@
+import { useReviewResult } from "../../seasonal/context"
 import { useState } from "react"
 
 
@@ -14,6 +15,7 @@ export default function FlashcardSummary({
   completedLocally = false,
   sessionStorageKey = DEFAULT_SESSION_STORAGE_KEY,
 }) {
+  useReviewResult()
 
   const [progressData] = useState(() => {
     if (completedLocally) return { reviewedVocabs: cards.length, total: cards.length }
