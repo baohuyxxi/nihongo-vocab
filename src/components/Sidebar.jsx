@@ -5,7 +5,7 @@ import { Home, Brain, BookOpen, Settings, Menu , Aperture, ScrollText, MessagesS
 
 export default function Sidebar() {
   const { active } = useSeasonalEvent()
-  const Hat = active?.decorations?.logo
+  const logo = active?.decorations?.logo
   const Lights = active?.decorations?.sidebar
   const [mobileOpen, setMobileOpen] = useState(false)
   const [desktopOpen, setDesktopOpen] = useState(true)
@@ -49,8 +49,8 @@ export default function Sidebar() {
         <div className="relative flex items-center justify-between p-4 border-b">
           {Lights && <Lights small={!desktopOpen && !mobileOpen} />}
           {(desktopOpen || mobileOpen) && (
-            <h1 className="font-bold text-lg tracking-wide">
-              <span className="relative">📘{Hat && <Hat />}</span> Minna
+            <h1 className="flex items-center gap-1.5 font-bold text-lg tracking-wide">
+              {logo ? <img src={logo} alt="" className="h-7 w-8 object-contain" /> : "📘"} Minna
             </h1>
           )}
 

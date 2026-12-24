@@ -1,3 +1,4 @@
+import { ThemeProvider } from "./contexts/ThemeContext";
 import SeasonalProvider from "./seasonal/SeasonalProvider";
 import { BrowserRouter } from "react-router-dom";
 import MainLayout from "./layouts/MainLayout";
@@ -8,7 +9,9 @@ function App() {
     <BrowserRouter>
       <JapaneseTtsProvider>
         <SeasonalProvider>
-          <MainLayout />
+          <ThemeProvider>
+            <MainLayout />
+          </ThemeProvider>
         </SeasonalProvider>
       </JapaneseTtsProvider>
     </BrowserRouter>
