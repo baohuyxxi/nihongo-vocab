@@ -29,7 +29,7 @@ const KaiwaQuestions = lazy(() => import("../pages/Kaiwa/KaiwaQuestions"))
 const QuestionConfig = lazy(() => import("../pages/Kaiwa/QuestionConfigPage"))
 const QuestionPractice = lazy(() => import("../pages/Kaiwa/QuestionPractice"))
 const QuestionResult = lazy(() => import("../pages/Kaiwa/QuestionResultPage"))
-const GrammarPage = lazy(() => import("../pages/GrammarPage/index"))
+const GrammarPage = lazy(() => import("../pages/Grammar/index"))
 const KanjiFrequencyPage  = lazy(() => import("../pages/MyLessons/KanjiFrequency/KanjiFrequency"))
 
 const SettingsPage = lazy(() => import("../pages/Settings/SettingsPage"));
@@ -170,7 +170,7 @@ export default function AppRoutes() {
         <Route path="result" element={<QuestionResult />} />
       </Route>
       <Route
-        path="/grammar/"
+        path="/grammar/*"
         element={
           <Suspense fallback={<div>Loading...</div>}>
             <GrammarPage />
