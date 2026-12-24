@@ -1,0 +1,80 @@
+.snow-field {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 5;
+  color: #a5ceea;
+}
+[data-theme="dark"] .snow-field, .snow-field.compact { color: white }
+.snow-field.compact { position: absolute; z-index: 0 }
+.snow-field span { position: absolute; top: -22px; animation: snow-fall linear infinite }
+.snow-field i { display: block; border-radius: 50%; background: currentColor }
+.snow-field span > * { animation: snow-sway var(--period) ease-in-out infinite alternate }
+@keyframes snow-fall { to { transform: translate(var(--drift), calc(100vh + 44px)) } }
+@keyframes snow-sway { to { transform: translateX(var(--wind)) rotate(110deg) } }
+
+.festive-lights {
+  position: absolute; inset: 0 0 auto; height: 6px; pointer-events: none;
+  display: flex; justify-content: space-around;
+  border-bottom: 1px solid #497471; border-radius: 0 0 50% 50%;
+}
+.festive-lights i {
+  position: relative; width: 5px; height: 8px; border-radius: 45%;
+  background: currentColor; box-shadow: 0 1px 7px currentColor;
+  animation: holiday-light 3s ease-in-out infinite alternate;
+}
+@keyframes holiday-light { to { opacity: .58 } }
+
+.holiday-card {
+  width: min(30rem, calc(100vw - 2rem)); margin: auto; padding: 0;
+  max-height: calc(100dvh - 2rem); overflow: auto; overscroll-behavior: contain;
+  border-radius: 1.6rem; border: 1px solid #ffffff45;
+  background: #fffaf0; color: #193e4a; text-align: center;
+  box-shadow: 0 30px 90px #02132d66;
+  animation: holiday-in .36s ease-out;
+}
+.holiday-card::backdrop {
+  background: #031327a8; backdrop-filter: blur(5px); animation: holiday-fade .32s;
+}
+.holiday-card[data-closing=true] { animation: holiday-out .2s ease-in forwards }
+.holiday-card[data-closing=true]::backdrop { animation: holiday-fade .2s reverse forwards }
+.holiday-sky {
+  position: relative; padding-top: 3.25rem; color: #fff;
+  background: radial-gradient(ellipse at 50% 115%, #4cbdb4, #164465 55%, #081e3e);
+}
+.holiday-sky h2 {
+  color: #ffe2a1; text-shadow: 0 2px 20px #ffc35760;
+  font: bold italic clamp(1.65rem, 8vw, 3rem)/1.25 Georgia, serif;
+  animation: holiday-in .7s ease-out;
+}
+.holiday-message { text-wrap: pretty; padding: clamp(1rem, 5vw, 1.65rem) }
+.holiday-message [lang=ja] { font-size: clamp(.78rem, 3.4vw, 1rem); color: #007562 }
+[data-theme="dark"] .holiday-card { background: #102d40; color: #ecf7ff }
+[data-theme="dark"] .holiday-message [lang=ja] { color: #87e7cb }
+.holiday-message button {
+  display: inline-flex; align-items: center; gap: .7rem; margin-top: 1.3rem;
+  background: linear-gradient(135deg,#cb3942,#ab1832); color: white;
+  padding: .8rem 1.6rem; border-radius: 2rem; font-weight: 700;
+  box-shadow: 0 5px 15px #b21a3233; transition: transform .2s, filter .2s;
+}
+.holiday-message button:hover { transform: translateY(-2px); filter: brightness(1.08) }
+.holiday-message button:active { transform: scale(.97) }
+@keyframes holiday-fade { from { opacity: 0 } to { opacity: 1 } }
+@keyframes holiday-in { from { opacity: 0; transform: scale(.93) } }
+@keyframes holiday-out { to { opacity: 0; transform: scale(.95) } }
+@media (max-height: 550px) {
+  .holiday-sky > svg { height: 66px }
+  .holiday-sky h2 { font-size: 1.85rem }
+  .holiday-message button { margin-top: .65rem; padding-block: .65rem }
+  .holiday-message #holiday-wish { font-size: .875rem; margin-top: .4rem; line-height: 1.45 }
+  .holiday-sky { padding-top: 1.6rem }
+  .holiday-message { padding: .7rem }
+}
+@media (prefers-reduced-motion: reduce) {
+  .holiday-card, .holiday-card::backdrop, .holiday-card *, .festive-lights i {
+    animation: none !important; transition: none !important;
+  }
+  .holiday-message button { transform: none !important }
+  .snow-field { display: none }
+}

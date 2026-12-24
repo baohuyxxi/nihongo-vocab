@@ -1,56 +1,47 @@
-export default function KanjiText({
-  text,
-}) {
+import { useLayoutEffect, useRef } from "react"
+import { observeTextSize } from "../../utils/observeTextSize"
 
-  const length =
-    text?.length || 1
+export default function KanjiText({ text }) {
+  const area = useRef(null)
+  const word = useRef(null)
+  const baseSize = Math.max(36, Math.min(110, 180 / Math.sqrt(text?.length || 1)))
 
-  const fontSize =
-    Math.max(
-      36,
-      Math.min(
-        110,
-        180 / Math.sqrt(length)
-      )
-    )
+  useLayoutEffect(() => {
+    const container = area.current
+    const label = word.current
+
+    function fit() {
+      const available = container.clientWidth
+      if (!available) return
+
+      // Measure at the responsive font size before fitting long words.
+      label.style.removeProperty("font-size")
+      const width = label.offsetWidth
+      if (width > available) {
+        const size = parseFloat(getComputedStyle(label).fontSize)
+        label.style.fontSize = `${size * (available - 1) / width}px`
+      }
+    }
+
+    fit()
+    return observeTextSize(container, fit)
+  }, [text])
 
   return (
-
     <div
-      className="
-        flashcard-japanese
-        w-full h-full
-        flex items-center justify-center
-        overflow-hidden text-center
-      "
+      ref={area}
+      className="flashcard-japanese flex w-full min-w-0 items-center justify-center
+        [--word-scale:0.55] sm:[--word-scale:0.75] md:[--word-scale:0.9] lg:[--word-scale:1]"
+      style={{ fontSize: `calc(${baseSize}px * var(--word-scale))` }}
     >
-
-      <div
-        className="
-          whitespace-pre-wrap
-          break-words
-        "
-        style={{
-
-          fontSize:
-            `${fontSize}px`,
-
-          lineHeight: 1.25,
-
-          fontWeight: 300,
-
-          fontFamily: `
-            "Yu Mincho",
-            "Hiragino Mincho ProN",
-            "MS Mincho",
-            serif
-          `,
-        }}
+      <span
+        ref={word}
+        lang="ja"
+        className="shrink-0 whitespace-pre font-light leading-tight"
+        style={{ fontFamily: '"Yu Mincho", "Hiragino Mincho ProN", "MS Mincho", serif' }}
       >
         {text}
-      </div>
-
+      </span>
     </div>
-
   )
 }

@@ -3,7 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Huyのにほんご </title>
+    <title>Huyの日本語 </title>
+    <!-- Run synchronously before theme initialization and application modules. -->
+    <script id="legacy-storage-migration">
+      try {
+        const flag = "app:migrations:clear-legacy-storage:2026-12-24";
+        const storage = window.localStorage;
+        if (storage.getItem(flag) === null) {
+          storage.clear();
+          storage.setItem(flag, "1");
+        }
+      } catch (error) {
+        console.warn("Unable to complete the legacy storage migration.", error);
+      }
+    </script>
     <script>
       let savedTheme = null;
       try {

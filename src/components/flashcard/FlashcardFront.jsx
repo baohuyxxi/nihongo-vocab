@@ -35,9 +35,7 @@ export default function FlashcardFront({
       ) : isImage ? (
         <img src={text} alt="" className="block max-h-full max-w-full rounded-xl object-contain" />
       ) : isKanji ? (
-        <div className="flex max-w-full origin-center items-center justify-center gap-1 scale-[0.55] sm:scale-[0.75] md:scale-90 lg:scale-100">
-          <KanjiText text={text} />
-        </div>
+        <KanjiText text={text} />
       ) : isJP ? (
         <>
           <FlashcardJapaneseText segments={segments} text={kanji || text} hiragana={hiragana} showFurigana={showFurigana} />

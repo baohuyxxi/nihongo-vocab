@@ -1,4 +1,5 @@
 
+import { committedText, distributeKana, isCommitEcho } from "./kanaCommit";
 import {
   useEffect,
   useLayoutEffect,
@@ -17,6 +18,8 @@ import {
 
 const KANA_REGEX =
   /^[\u3040-\u309F\u30A0-\u30FFー]+$/u;
+
+const hasLatinAccents = text => /[đĐ]|\p{Script=Latin}\p{M}/u.test(text.normalize("NFD"));
 
 const SHORTCUTS = {
   ms: "ます",
@@ -57,6 +60,7 @@ function splitConverted(text) {
 
 export default function KanaAnswerInput({
   cells = [],
+  answerCells = [],
   hints = [],
 
   onChange,
@@ -72,7 +76,9 @@ export default function KanaAnswerInput({
 }) {
   const inputRefs = useRef([]);
 
-  const composingRef = useRef(false);
+  const composingRef = useRef(null);
+  const lastCommit = useRef(null);
+  const [showKeyboardTip, setShowKeyboardTip] = useState(false);
 
   const draftRef = useRef("");
 
@@ -98,6 +104,17 @@ export default function KanaAnswerInput({
     cellsRef.current = cells;
     hintsRef.current = hints;
   }, [cells, hints]);
+
+  // Uncontrolled inputs let the platform own the selection and marked text.
+  // Only sync cells that are not currently being edited by the IME.
+  useLayoutEffect(() => {
+    cells.forEach((cell, index) => {
+      const input = inputRefs.current[index];
+      if (!input || composingRef.current?.index === index) return;
+      const value = isFocused && selected === index && draft ? draft : cell || "";
+      if (input.value !== value) input.value = value;
+    });
+  });
 
   const isDesktopKeyboard = () => {
     if (typeof window === "undefined") return false;
@@ -155,7 +172,7 @@ export default function KanaAnswerInput({
 
   const focusCell = (index, preventScroll = true) => {
     if (
-      disabled ||
+      disabled || composingRef.current ||
       index < 0 ||
       index >= total ||
       isHint(index)
@@ -190,7 +207,8 @@ export default function KanaAnswerInput({
 
     clearDraft();
 
-    composingRef.current = false;
+    composingRef.current = null;
+    lastCommit.current = null;
 
     setChoosingHint(false);
     setIsFocused(false);
@@ -225,6 +243,8 @@ export default function KanaAnswerInput({
   useEffect(() => {
     if (!disabled) return;
 
+    composingRef.current = null;
+    lastCommit.current = null;
     // Disabling an input clears its uncommitted composition and blurs the DOM field.
     clearDraft();
     setChoosingHint(false);
@@ -245,26 +265,12 @@ export default function KanaAnswerInput({
     characters,
     pending = ""
   ) => {
-    const next = [...cellsRef.current];
-
-    let position = selectedRef.current;
-    let written = 0;
-
-    for (const character of characters) {
-      position = findEditable(position);
-
-      if (position < 0) break;
-
-      next[position] = character;
-
-      written++;
-      position++;
-    }
-
-    if (written > 0) {
-      cellsRef.current = next;
-      onChange?.(next);
-    }
+    if (composingRef.current) return;
+    const { next, position } = distributeKana(
+      characters, cellsRef.current, answerCells, hintsRef.current, selectedRef.current
+    );
+    cellsRef.current = next;
+    onChange?.(next);
 
     const nextPosition = findEditable(position);
 
@@ -333,7 +339,7 @@ export default function KanaAnswerInput({
     // Kana trực tiếp từ bàn phím Nhật
 
     if (KANA_REGEX.test(raw)) {
-      writeCharacters(Array.from(raw));
+      writeCharacters(committedText(raw, scriptRef.current));
       return;
     }
 
@@ -355,7 +361,7 @@ export default function KanaAnswerInput({
         ? toKatakana(kana)
         : kana;
 
-      writeCharacters(Array.from(output));
+      writeCharacters(output);
       return;
     }
 
@@ -375,7 +381,7 @@ export default function KanaAnswerInput({
       splitConverted(converted);
 
     if (chars.length > 0) {
-      writeCharacters(chars, pending);
+      writeCharacters(chars.join(""), pending);
     }
   };
 
@@ -383,42 +389,54 @@ export default function KanaAnswerInput({
   // INPUT CHANGE
   // ======================================
 
-  const handleChange = (index, event) => {
-    if (disabled || isHint(index)) return;
+  const handleInput = (index, event) => {
+    if (disabled || choosingHint || isHint(index)) return;
+    const input = event.currentTarget;
+    const native = event.nativeEvent;
+    const previous = lastCommit.current;
+    lastCommit.current = null;
 
-    if (selectedRef.current !== index) {
-      setActive(index);
-    }
-
-    const value = event.currentTarget.value;
-
-    if (
-      composingRef.current ||
-      event.nativeEvent?.isComposing
-    ) {
-      draftRef.current = value;
-      setDraft(value);
+    // Some browsers emit a final input after compositionend, even after
+    // focus has advanced. Restore the distributed cell instead of writing twice.
+    if (isCommitEcho(previous, index, input.value, native)) {
+      input.value = cellsRef.current[index] || "";
       return;
     }
 
+    if (composingRef.current || native.isComposing) return;
+    setActive(index);
+    if (!input.value && !draftRef.current && cellsRef.current[index]) {
+      handleBackspace(index);
+      return;
+    }
+    const value = cellsRef.current[index] && !draftRef.current && native.data
+      ? native.data : input.value;
+    if (hasLatinAccents(value)) setShowKeyboardTip(true);
     processText(value);
   };
 
-  // ======================================
-  // COMPOSITION
-  // ======================================
-
-  const handleCompositionStart = (index) => {
-    setActive(index);
-    composingRef.current = true;
+  const handleCompositionStart = (index, event) => {
+    if (disabled || choosingHint || isHint(index)) return;
+    lastCommit.current = null;
+    composingRef.current = { index, initial: event.currentTarget.value };
   };
 
   const handleCompositionEnd = (index, event) => {
-    composingRef.current = false;
+    const composition = composingRef.current;
+    if (composition?.index !== index) return;
+    composingRef.current = null;
+    if (disabled || choosingHint || isHint(index)) return;
 
+    const input = event.currentTarget;
+    const text = event.data || (input.value === composition.initial ? "" : input.value);
+    if (!text) {
+      input.value = composition.initial;
+      return;
+    }
+    lastCommit.current = { index, text };
     setActive(index);
-
-    processText(event.currentTarget.value);
+    if (hasLatinAccents(text)) setShowKeyboardTip(true);
+    writeCharacters(committedText(text, scriptRef.current));
   };
 
   // ======================================
@@ -462,7 +480,7 @@ export default function KanaAnswerInput({
   // ======================================
 
   const submitAnswer = () => {
-    if (disabled || !showActions) return;
+    if (composingRef.current || disabled || !showActions) return;
 
     // Đọc dữ liệu mới nhất trực tiếp từ ref.
     // Tránh trường hợp state React chưa kịp cập nhật.
@@ -496,11 +514,13 @@ export default function KanaAnswerInput({
       disabled ||
       composingRef.current ||
       event.nativeEvent?.isComposing ||
+      event.nativeEvent?.keyCode === 229 ||
       event.keyCode === 229
     ) {
       return;
     }
 
+    lastCommit.current = null;
     if (event.key === "Enter") {
       event.preventDefault();
       if (showActions) submitAnswer();
@@ -550,6 +570,7 @@ export default function KanaAnswerInput({
   // ======================================
 
   const toggleScript = () => {
+    if (composingRef.current) return;
     const currentIndex = MODES.indexOf(
       scriptRef.current
     );
@@ -569,7 +590,7 @@ export default function KanaAnswerInput({
   // ======================================
 
   const handleHintButton = () => {
-    if (!canHint || disabled) return;
+    if (composingRef.current || !canHint || disabled) return;
 
     clearDraft();
 
@@ -657,11 +678,6 @@ export default function KanaAnswerInput({
               !choosingHint &&
               !hinted;
 
-            const displayValue =
-              active && draft
-                ? draft
-                : value || "";
-
             return (
               <div
                 key={index}
@@ -678,7 +694,6 @@ export default function KanaAnswerInput({
                     inputRefs.current[index] = element;
                   }}
                   type="text"
-                  value={displayValue}
                   disabled={
                     disabled ||
                     hinted ||
@@ -695,12 +710,11 @@ export default function KanaAnswerInput({
                       setIsFocused(false);
                     }
                   }}
-                  onChange={(event) =>
-                    handleChange(index, event)
-                  }
-                  onCompositionStart={() =>
-                    handleCompositionStart(index)
-                  }
+                  onInput={(event) => handleInput(index, event)}
+                  onCompositionStart={(event) => handleCompositionStart(index, event)}
+                  onCompositionUpdate={(event) => {
+                    if (!composingRef.current) handleCompositionStart(index, event);
+                  }}
                   onCompositionEnd={(event) =>
                     handleCompositionEnd(index, event)
                   }
@@ -771,6 +785,13 @@ export default function KanaAnswerInput({
 
         </div>
       </div>
+
+      {showActions && showKeyboardTip && (
+        <p className="theme-muted mt-2 text-center text-sm" role="status">
+          <strong>Lưu ý về bộ gõ</strong> Nếu bạn đang sử dụng bàn phím tiếng Việt Telex,
+          hãy chuyển sang bàn phím English hoặc Japanese IME để nhập tiếng Nhật chính xác hơn.
+        </p>
+      )}
 
       {/* ACTIONS */}
 

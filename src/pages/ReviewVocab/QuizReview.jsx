@@ -1,3 +1,4 @@
+import { useReviewResult } from "../../seasonal/context"
 
 import {
   useEffect,
@@ -979,6 +980,7 @@ function Summary({
   history,
   showFurigana = true,
 }) {
+  useReviewResult()
   const percent = total
     ? Math.round((correct / total) * 100)
     : 0;

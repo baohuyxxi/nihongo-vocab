@@ -1,8 +1,12 @@
+import { useSeasonalEvent } from "../seasonal/context"
 import { useState } from "react"
 import MenuItem from "./MenuItem"
 import { Home, Brain, BookOpen, Settings, Menu , Aperture, ScrollText, MessagesSquare } from "lucide-react"
 
 export default function Sidebar() {
+  const { active } = useSeasonalEvent()
+  const Hat = active?.decorations?.logo
+  const Lights = active?.decorations?.sidebar
   const [mobileOpen, setMobileOpen] = useState(false)
   const [desktopOpen, setDesktopOpen] = useState(true)
 
@@ -42,10 +46,11 @@ export default function Sidebar() {
         `}
       >
         {/* HEADER */}
-        <div className="flex items-center justify-between p-4 border-b">
+        <div className="relative flex items-center justify-between p-4 border-b">
+          {Lights && <Lights small={!desktopOpen && !mobileOpen} />}
           {(desktopOpen || mobileOpen) && (
             <h1 className="font-bold text-lg tracking-wide">
-              📘 Minna
+              <span className="relative">📘{Hat && <Hat />}</span> Minna
             </h1>
           )}
 

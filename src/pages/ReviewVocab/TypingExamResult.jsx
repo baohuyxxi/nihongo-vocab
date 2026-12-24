@@ -1,3 +1,4 @@
+import { useReviewResult } from "../../seasonal/context"
 import { formatExamTime } from "../../utils/typingExam";
 
 const DIRECTIONS = {
@@ -21,6 +22,7 @@ const STATUS = {
 };
 
 export default function TypingExamResult({ attempt, questions, onBack }) {
+  useReviewResult()
   const { result } = attempt;
   const score = new Intl.NumberFormat("vi", { maximumFractionDigits: 1 }).format(result.scorePercent);
   const stats = [

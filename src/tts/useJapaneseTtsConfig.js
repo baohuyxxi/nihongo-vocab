@@ -17,13 +17,18 @@ function systemVoices(synth) {
   }));
 }
 
+function browserStorage() {
+  try { return window.localStorage } catch { return null }
+}
+
 function initialConfig() {
-  return normalizeJapaneseTtsConfig(readStored(localStorage, key) ??
-    readStored(localStorage, legacyStorageKey) ?? {});
+  return normalizeJapaneseTtsConfig(readStored(browserStorage(), key) ??
+    readStored(browserStorage(), legacyStorageKey) ?? {});
 }
 
 export default function useJapaneseTtsConfig() {
-  const [config, setConfig] = useState(initialConfig);
+  const [initial] = useState(initialConfig);
+  const [config, setConfig] = useState(initial);
   const [webVoices, setWebVoices] = useState([]);
   const [webLoading, setWebLoading] = useState(() =>
     Boolean(globalThis.speechSynthesis && globalThis.SpeechSynthesisUtterance));
@@ -75,8 +80,9 @@ export default function useJapaneseTtsConfig() {
   }, []);
 
   useEffect(() => {
-    writeStored(localStorage, key, config);
-  }, [config]);
+    // Leave storage empty on startup, including after clearing browser data.
+    if (config !== initial) writeStored(browserStorage(), key, config);
+  }, [config, initial]);
 
   return {
     config, voices, selected, emptyMessage, loading,

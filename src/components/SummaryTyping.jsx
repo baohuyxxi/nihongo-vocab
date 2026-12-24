@@ -1,9 +1,11 @@
+import { useReviewResult } from "../seasonal/context"
 
 export default function SummaryTyping({
   total,
   correct,
   history = [],
 }) {
+  useReviewResult()
   const wrong = total - correct;
 
   const hintTotal = history.reduce(

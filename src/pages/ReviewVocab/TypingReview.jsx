@@ -844,6 +844,7 @@ export default function TypingReview({
           allowPartial={Boolean(onResult)}
           key={q.questionId}
           cells={currentEntry.cells}
+          answerCells={answerCells}
           hints={currentEntry.hints}
           onChange={handleCellsChange}
           onHint={handleHint}
