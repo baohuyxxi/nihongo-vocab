@@ -72,9 +72,26 @@ export default function KanaAnswerInput({
   disabled = false,
   showActions = true,
 
+  compactMobile = false,
   resetKey,
 }) {
   const inputRefs = useRef([]);
+  const rowRef = useRef(null);
+  const [rowWidth, setRowWidth] = useState(0);
+
+  useLayoutEffect(() => {
+    if (!compactMobile) return;
+    const row = rowRef.current;
+    const observer = new ResizeObserver(([entry]) => setRowWidth(entry.contentRect.width - 48));
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [compactMobile]);
+
+  // Reserve only the left side for the script switch. Balance the last row.
+  const gap = 4, minWidth = 36, maxWidth = 48;
+  const capacity = rowWidth ? Math.max(1, Math.floor((rowWidth + gap) / (minWidth + gap))) : 4;
+  const rows = Math.max(1, Math.ceil(cells.length / capacity));
+  const columns = Math.max(1, Math.ceil(cells.length / rows));
 
   const composingRef = useRef(null);
   const lastCommit = useRef(null);
@@ -630,7 +647,7 @@ export default function KanaAnswerInput({
 
       {/* INPUT CELLS */}
 
-      <div className="
+      <div ref={rowRef} className="
         relative flex min-h-[76px]
         items-center justify-center
       ">
@@ -646,11 +663,7 @@ export default function KanaAnswerInput({
             flex h-11 w-11
             -translate-y-1/2
             items-center justify-center
-            rounded-xl border border-slate-600
-            bg-slate-800 text-xl font-bold
-            text-white transition-colors
-            hover:bg-slate-700
-            disabled:opacity-40
+            typing-control rounded-xl text-xl font-bold
             sm:h-12 sm:w-12
           "
         >
@@ -661,12 +674,15 @@ export default function KanaAnswerInput({
               : "アあ"}
         </button>
 
-        <div className="
-          flex flex-wrap
-          items-center justify-center
-          gap-2.5 px-12
-          sm:gap-3 sm:px-14
-        ">
+        <div
+          className={`flex flex-wrap items-center justify-center sm:gap-3 sm:px-14 ${
+            compactMobile ? "max-sm:w-full max-sm:max-w-[var(--row-max)] max-sm:gap-[4px] max-sm:pl-12" : "gap-2.5 px-12"
+          }`}
+          style={compactMobile ? {
+            "--row-max": `calc(3rem + ${columns * (maxWidth + gap) - gap}px)`,
+            "--kana-width": `calc((100% + ${gap}px) / ${columns} - ${gap}px)`,
+          } : undefined}
+        >
 
           {cells.map((value, index) => {
             const hinted = hints.includes(index);
@@ -681,10 +697,9 @@ export default function KanaAnswerInput({
             return (
               <div
                 key={index}
-                className="
-                  relative h-14 w-12 shrink-0
-                  sm:h-16 sm:w-14
-                "
+                className={`relative shrink-0 sm:h-16 sm:w-14 ${
+                  compactMobile ? "h-12 w-[var(--kana-width)]" : "h-14 w-12"
+                }`}
               >
 
                 {/* REAL INPUT */}
@@ -770,7 +785,7 @@ export default function KanaAnswerInput({
                       justify-end
                       rounded-xl border-2
                       border-amber-400
-                      bg-amber-50/70
+                      bg-[var(--color-warning-surface)]
                       p-1 text-xs
                       font-bold text-amber-700
                     "
@@ -811,11 +826,11 @@ export default function KanaAnswerInput({
             transition-colors
 
             ${choosingHint
-              ? "border-amber-500 bg-amber-200 text-amber-900"
+              ? "border-amber-500 bg-[var(--color-warning-surface)] text-[color:var(--color-warning)] ring-1 ring-amber-500"
               : "border-amber-200 bg-amber-50 text-amber-700"
             }
 
-            disabled:opacity-40
+            enabled:hover:border-amber-500 enabled:active:brightness-90 disabled:opacity-40
           `}
         >
           {choosingHint
@@ -832,7 +847,7 @@ export default function KanaAnswerInput({
             bg-blue-600 px-7 py-2
             text-sm font-bold text-white
             transition-colors
-            hover:bg-blue-700
+            enabled:hover:bg-blue-700 enabled:active:bg-blue-800
             disabled:opacity-40
           "
         >

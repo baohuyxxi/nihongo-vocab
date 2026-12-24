@@ -135,6 +135,28 @@ body {
   box-shadow: 0 0 0 1px var(--color-accent);
 }
 
+.typing-control {
+  background-color: var(--color-surface-elevated);
+  border: 1px solid var(--color-border-primary);
+  color: var(--color-text-primary);
+}
+
+.typing-control:enabled:hover {
+  background-color: var(--color-background-secondary);
+  border-color: var(--color-accent);
+}
+
+.typing-control:enabled:active {
+  background-color: var(--color-information-surface);
+  color: var(--color-information);
+}
+
+.typing-control:disabled {
+  background-color: var(--color-background-secondary);
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
 :focus-visible {
   outline: 2px solid var(--color-focus-ring) !important;
   outline-offset: 2px;

@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { EXAM_DURATION_OPTIONS } from "../../utils/reviewStorage";
 import { isSouMatomeExam } from "../../utils/typingExam";
+import { YASASHI_TYPING_DIRECTIONS } from "../../adapters/yasashiKanji";
 
 const REVIEW_MODES = [
   { key: "typing", label: "✍️ Điền từ" },
@@ -77,6 +78,7 @@ export default function ReviewOptions({
   // Danh sách hướng ôn tương ứng với mode
   const kanji = kanjiBook?.active
   const availableDirections = useMemo(() => {
+    if (kanji && mode === "typing") return YASASHI_TYPING_DIRECTIONS
     if (kanji) return DIRECTIONS_BY_MODE.flashcard
       .map(d => d.key === "kanji" && mode !== "flashcard" ? { ...d, label: "Kanji → Cách đọc" } : d)
     return (
@@ -166,7 +168,9 @@ export default function ReviewOptions({
       : 0;
 
   return (
-    <div className="space-y-5 md:space-y-6 min-w-0 w-full">
+    <div className={`space-y-5 md:space-y-6 min-w-0 w-full ${kanji
+      ? "max-sm:[&_label]:gap-2 max-sm:[&_label_input]:shrink-0 max-sm:[&_section]:p-3 max-sm:[&_.space-y-3]:space-y-1"
+      : ""}`}>
       {/* ================= MODE ================= */}
       <section className="bg-white rounded-xl shadow p-4 sm:p-5">
         <h2 className="font-semibold mb-4 text-sm sm:text-base">

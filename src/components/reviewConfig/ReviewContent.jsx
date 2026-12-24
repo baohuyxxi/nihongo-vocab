@@ -153,7 +153,7 @@ export default function ReviewContent({
 
   return (
     <section className="min-w-0 w-full bg-white rounded-xl shadow p-3 sm:p-4 md:p-5 space-y-5 md:space-y-6">
-      <div className="flex items-center justify-between gap-3">
+      <div className={`flex items-center justify-between gap-3 ${kanjiBook?.active ? "flex-wrap" : ""}`}>
         <h2 className="font-semibold flex items-center gap-2 text-sm sm:text-base">
           📚 <span>Chọn nội dung ôn</span>
         </h2>
@@ -264,7 +264,9 @@ export default function ReviewContent({
       )}
 
       {activeTab === "n3" && (
-        <div role="tablist" aria-label="Giáo trình N3" className="grid grid-cols-3 gap-1 sm:gap-2">
+        <div role="tablist" aria-label="Giáo trình N3" className={`grid gap-1 sm:gap-2 ${kanjiBook?.active
+          ? "grid-cols-1 min-[430px]:grid-cols-3"
+          : "grid-cols-3"}`}>
           {BOOKS.map(([key, name, summary]) => (
             <button
               key={key}
@@ -272,7 +274,9 @@ export default function ReviewContent({
               role="tab"
               aria-selected={n3Tab === key}
               onClick={() => handleN3TabChange(key)}
-              className={`rounded-lg border px-1 py-2 text-xs sm:text-sm font-medium transition-colors ${n3Tab === key
+              className={`rounded-lg border px-1 py-2 text-xs sm:text-sm font-medium transition-colors ${kanjiBook?.active
+                ? "max-[430px]:flex max-[430px]:items-center max-[430px]:justify-between max-[430px]:px-3 max-[430px]:min-h-11"
+                : ""} ${n3Tab === key
                 ? "border-blue-600 bg-blue-600 text-white"
                 : "border-gray-200 bg-gray-50 text-gray-700 hover:border-blue-500"}`}
             >

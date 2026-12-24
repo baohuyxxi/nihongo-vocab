@@ -1,4 +1,5 @@
 import { observeTextSize } from "../../utils/observeTextSize";
+import { speakerEvents } from "./speakerEvents";
 
 import { useLayoutEffect, useRef } from "react";
 
@@ -147,13 +148,16 @@ export default function FlashCardBackKanji({
 
         {onSpeak && (
           <button
+            {...speakerEvents}
             type="button"
             onClick={(event) => {
               event.stopPropagation();
               onSpeak?.(japaneseText);
             }}
             className="
-              absolute right-0 top-1/2
+              absolute right-0 top-1/2 z-10
+              after:absolute after:right-0 after:top-1/2
+              after:h-11 after:w-8 sm:after:w-11 after:-translate-y-1/2
               -translate-y-1/2
               text-xl
               transition

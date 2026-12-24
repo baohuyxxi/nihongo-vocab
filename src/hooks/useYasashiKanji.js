@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react"
 import useLocalStorage from "./useLocalStorage"
 import { YASASHI_KANJI_LESSONS as lessons } from "../constants/yasashiN3"
 import { getCurriculum } from "../services/kanjiCurriculum.service"
-import { errorText, getLessons, pairKey, YASASHI_KANJI_CURRICULUM as curriculum } from "../adapters/yasashiKanji"
+import { validTypingDirections, errorText, getLessons, pairKey, YASASHI_KANJI_CURRICULUM as curriculum } from "../adapters/yasashiKanji"
 
 import { migrateKanjiSessions } from "../utils/migrateKanjiSessions"
 import { latestSession } from "../utils/yasashiKanjiStorage"
@@ -22,7 +22,9 @@ export default function useYasashiKanji(isYasashi) {
   const active = enabled && isYasashi
   const [pairs, setPairs] = useLocalStorage(curriculum + ":pairs", [])
   const [mode, setMode] = useLocalStorage(curriculum + ":mode", "flashcard")
-  const [directions, setDirections] = useLocalStorage(curriculum + ":directions", ["jp_vi"])
+  const generalDirections = useLocalStorage(curriculum + ":directions", ["jp_vi"])
+  const typingDirections = useLocalStorage(curriculum + ":typing:directions", ["vi_jp"])
+  const [directions, setDirections] = mode === "typing" ? typingDirections : generalDirections
   const [limit, setReviewLimit] = useLocalStorage(curriculum + ":limit", null)
   const [attempt, setAttempt] = useState(0)
   const [overview, setOverview] = useState(null)
@@ -94,8 +96,9 @@ export default function useYasashiKanji(isYasashi) {
       window.removeEventListener("storage", refresh)
     }
   }, [active, mode])
-  const canStart = Boolean(selections.length && directions.length &&
-    directions.every(d => ["jp_vi", "vi_jp", "kanji", "image"].includes(d)))
+  const canStart = Boolean(selections.length && (mode === "typing"
+    ? validTypingDirections(directions)
+    : directions.length && directions.every(d => ["jp_vi", "vi_jp", "kanji", "image"].includes(d))))
   return {
     active, toggle, request, saved,
     error: overview?.error,
