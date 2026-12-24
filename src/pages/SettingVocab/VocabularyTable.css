@@ -12,6 +12,7 @@
   .vocab-table-page { height: calc(100dvh - 32px); }
 }
 
+
 @media (min-width: 768px) {
   .vocab-table-page { height: calc(100dvh - 40px); }
 }
