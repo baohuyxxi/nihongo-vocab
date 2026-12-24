@@ -1,4 +1,13 @@
 export const YASASHI_KANJI_CURRICULUM = "yasashi-n3-kanji"
+export const YASASHI_TYPING_DIRECTIONS = [
+  { key: "vi_jp", label: "Việt → Nhật" },
+  { key: "kanji", label: "Kanji → Cách đọc" },
+]
+
+export function validTypingDirections(directions) {
+  return Array.isArray(directions) && directions.length > 0 &&
+    directions.every(key => YASASHI_TYPING_DIRECTIONS.some(option => option.key === key))
+}
 export const pairKey = ({ chapter, lesson }) => chapter + "." + lesson
 export const scopeKey = ({ selections, mode, directions, limit }) =>
   [YASASHI_KANJI_CURRICULUM, "vocabulary", selections.map(pairKey).sort().join(","), mode, directions.join(","), limit].join(":")

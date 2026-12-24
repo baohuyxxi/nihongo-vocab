@@ -841,6 +841,7 @@ export default function TypingReview({
             </p>}
           </div>
         ) : <KanaAnswerInput
+          compactMobile={Boolean(onResult)}
           allowPartial={Boolean(onResult)}
           key={q.questionId}
           cells={currentEntry.cells}
@@ -884,12 +885,8 @@ export default function TypingReview({
           disabled={index === 0}
           onClick={() => goToQuestion(index - 1)}
           className="
-            min-h-10 rounded-full
-            border border-slate-200
-            bg-white px-5 py-2
-            text-sm font-semibold text-slate-700
-            transition hover:bg-slate-50
-            disabled:opacity-40
+            typing-control min-h-10 rounded-full px-5 py-2
+            text-sm font-semibold
           "
         >
           ◀ Trước
@@ -900,11 +897,8 @@ export default function TypingReview({
           disabled={index >= total - 1}
           onClick={() => goToQuestion(index + 1)}
           className="
-            min-h-10 rounded-full
-            bg-slate-800 px-5 py-2
-            text-sm font-semibold text-white
-            transition hover:bg-slate-700
-            disabled:opacity-40
+            typing-control min-h-10 rounded-full px-5 py-2
+            text-sm font-semibold
           "
         >
           Sau ▶

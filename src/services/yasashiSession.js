@@ -1,4 +1,4 @@
-import { adaptSession, requireData } from "../adapters/yasashiKanji"
+import { adaptSession, requireData, validTypingDirections } from "../adapters/yasashiKanji"
 import { getRelatedWords, openKanjiSession } from "./kanjiCurriculum.service"
 import {
   latestSession, readSnapshot, replaceSession, restoreSession, sessionKey,
@@ -19,6 +19,9 @@ export async function loadYasashiSession({ reviewId, ...request }, navigationKey
   }
 
   // Start never sends an old reviewId or changes the selected scope.
+  if (request.mode === "typing" && !validTypingDirections(request.directions)) {
+    throw new Error("Hướng ôn Điền từ không hợp lệ. Hãy chọn lại hướng ôn.")
+  }
   const response = await openKanjiSession(request, signal)
   if (signal?.aborted) return
   if (response?.success && (response.reviewId === saved?.reviewId ||

@@ -1,4 +1,5 @@
 import { Volume2 } from "lucide-react";
+import { speakerEvents } from "./speakerEvents";
 import { useRef } from "react";
 import VietnameseTextAutoFit from "../VietnameseTextAutoFit";
 import FlashcardJapaneseText from "./FlashcardJapaneseText";
@@ -26,7 +27,7 @@ export default function FlashcardFront({
     <div className="relative flex h-full w-full min-w-0 items-center justify-center px-3 py-3 sm:px-6 sm:py-5 md:px-8">
       {listening ? (
         <div className="relative grid justify-items-center">
-          <button type="button" onClick={speak} disabled={!onSpeak} aria-label="Nghe phát âm từ hiện tại"
+          <button {...speakerEvents} type="button" onClick={speak} disabled={!onSpeak} aria-label="Nghe phát âm từ hiện tại"
             className="flashcard-control flashcard-speaker grid size-[104px] place-items-center rounded-full border shadow-sm">
             <Volume2 size={48} aria-hidden="true" />
           </button>
@@ -39,7 +40,7 @@ export default function FlashcardFront({
       ) : isJP ? (
         <>
           <FlashcardJapaneseText segments={segments} text={kanji || text} hiragana={hiragana} showFurigana={showFurigana} />
-          {onSpeak && <button type="button" onClick={speak} aria-label="Phát âm tiếng Nhật"
+          {onSpeak && <button {...speakerEvents} type="button" onClick={speak} aria-label="Phát âm tiếng Nhật"
             className="flashcard-control flashcard-speaker absolute right-3 top-3 grid size-11 place-items-center rounded-full border shadow-sm sm:right-5 sm:top-5">
             <Volume2 size={23} aria-hidden="true" />
           </button>}

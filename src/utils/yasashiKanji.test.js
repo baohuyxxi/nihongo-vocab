@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { acceptsAnswer, adaptSession, getLessons, getStats, scopeKey, YASASHI_KANJI_CURRICULUM } from "../adapters/yasashiKanji.js"
+import { validTypingDirections, acceptsAnswer, adaptSession, getLessons, getStats, scopeKey, YASASHI_KANJI_CURRICULUM } from "../adapters/yasashiKanji.js"
 import { YASASHI_KANJI_CHAPTERS } from "../constants/yasashiN3.js"
 import { saveFlashcards, restoreFlashcards, latestSession, sessionKey, progressKey, replaceSession, recordAnswer, readSnapshot } from "./yasashiKanjiStorage.js"
 import { migrateKanjiSessions } from "./migrateKanjiSessions.js"
@@ -190,4 +190,33 @@ test("quota failure keeps the queue in memory and reports a non-durable write", 
   localStorage.setItem = () => { throw new Error("quota") }
   assert.equal(saveFlashcards(meta, { list: cards, index: 0, repeatMap: {} }), false)
   assert.deepEqual(readSnapshot(progressKey(request.mode)).queue, ["q0", "q1"])
+})
+
+test("Yasashi typing limits new directions and keeps readings tied to each vocabulary item", () => {
+  for (const keys of [[], ["image"], ["jp_vi"], ["vi_jp", "jp_vi"], ["kanji", "image"]]) {
+    assert.equal(validTypingDirections(keys), false)
+  }
+  const directions = ["vi_jp", "kanji"]
+  const mode = "typing"
+  const scope = { ...request, mode, directions }
+  assert.ok(validTypingDirections(directions))
+  const questions = directions.map((direction, i) => {
+    assert.ok(validTypingDirections([direction]))
+    const correct = i ? "じかい" : "次回"
+    return {
+      id: "q" + i, questionId: "q" + i, itemType: "vocabulary", itemId: "word", direction,
+      question: i ? "次回" : "lần sau", correct, answer: correct,
+      answerCells: Array.from(correct), cellCount: correct.length,
+      acceptedAnswers: i ? ["じかい"] : ["次回", "じかい"],
+    }
+  })
+  const { questions: [vi, reading] } = adaptSession({
+    ...response, ...scope, data: { mode, questions, total: 2 },
+  }, scope)
+  assert.equal(vi.inputLength, 3)
+  assert.ok(acceptsAnswer(vi, "次回"))
+  assert.ok(acceptsAnswer(vi, "じかい"))
+  assert.ok(acceptsAnswer(reading, "ジカイ"))
+  assert.ok(!acceptsAnswer(reading, "次回"))
+  assert.ok(!acceptsAnswer(reading, "こんかい"))
 })

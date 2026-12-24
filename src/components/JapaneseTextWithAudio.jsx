@@ -2,6 +2,7 @@
 import { useEffect, useRef } from "react";
 
 import FlashcardJapaneseText from "./flashcard/FlashcardJapaneseText";
+import { speakerEvents } from "./flashcard/speakerEvents";
 import AutoFitText from "./flashcard/AutoFitText";
 import JapaneseRubyText from "./JapaneseRubyText";
 
@@ -112,6 +113,7 @@ export default function JapaneseTextWithAudio({
 
       {typeof onSpeak === "function" && (
         <button
+          {...speakerEvents}
           type="button"
           onClick={handleSpeak}
           className="
