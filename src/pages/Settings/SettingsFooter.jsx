@@ -12,7 +12,7 @@ function clearCache() {
     try {
         window.localStorage.clear()
     } catch {
-        window.alert("Tr?nh duy?t ?ang ch?n truy c?p b? nh? c?c b?.")
+        window.alert("Trình duyệt đang chặn truy cập bộ nhớ cục bộ.")
         return
     }
     window.location.reload()
@@ -45,7 +45,7 @@ export default function SettingsFooter() {
                 ref={dialog}
                 aria-labelledby="clear-cache-title"
                 aria-describedby="clear-cache-description"
-                className="theme-panel m-auto w-full max-w-md rounded-xl p-5 backdrop:bg-black/50"
+                className="theme-panel m-auto w-[calc(100%-2rem)] max-w-md rounded-xl p-5 backdrop:bg-black/50"
             >
                 <h2 id="clear-cache-title" className="text-lg font-bold">Xóa bộ nhớ đệm?</h2>
                 <p id="clear-cache-description" className="theme-muted mt-3 text-sm leading-6">

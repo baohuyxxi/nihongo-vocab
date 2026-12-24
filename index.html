@@ -4,37 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Huyの日本語 </title>
-    <!-- Run synchronously before theme initialization and application modules. -->
-    <script id="legacy-storage-migration">
-      try {
-        const flag = "app:migrations:clear-legacy-storage:2026-12-24";
-        const storage = window.localStorage;
-        if (storage.getItem(flag) === null) {
-          storage.clear();
-          storage.setItem(flag, "1");
-        }
-      } catch (error) {
-        console.warn("Unable to complete the legacy storage migration.", error);
-      }
-    </script>
-    <script>
-      let savedTheme = null;
-      try {
-        savedTheme = localStorage.getItem("nihongo-vocab-theme");
-      } catch (error) {
-        console.warn("Unable to read the saved theme preference.", error);
-      }
-      const theme = ["light", "dark", "system"].includes(savedTheme)
-        ? savedTheme
-        : "light";
-      const isDark =
-        theme === "dark" ||
-        (theme === "system" &&
-          window.matchMedia("(prefers-color-scheme: dark)").matches);
-      document.documentElement.dataset.theme = isDark ? "dark" : "light";
-      document.documentElement.style.colorScheme = isDark ? "dark" : "light";
-    </script>
-
+    <script id="legacy-storage-migration"></script>
     <!-- Favicon -->
     <link rel="icon" type="image/png" href="/images/avatar.jpg" />
   </head>
