@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { EXAM_DURATION_OPTIONS } from "../../utils/reviewStorage";
 import { isSouMatomeExam } from "../../utils/typingExam";
-import { YASASHI_TYPING_DIRECTIONS } from "../../adapters/yasashiKanji";
+import { WRITING_DIRECTIONS, YASASHI_TYPING_DIRECTIONS } from "../../adapters/yasashiKanji";
 
 const REVIEW_MODES = [
   { key: "typing", label: "✍️ Điền từ" },
@@ -29,7 +29,7 @@ const DIRECTIONS_BY_MODE = {
     { key: "vi_jp", label: "Việt → Nhật" },
     { key: "kanji", label: "Kanji" },
     // { key: "jp_kanji", label: "Nhật → Kanji" },
-    { key: "image", label: "Hình ảnh" },
+    // { key: "image", label: "Hình ảnh" },
   ],
 };
 
@@ -77,7 +77,10 @@ export default function ReviewOptions({
 
   // Danh sách hướng ôn tương ứng với mode
   const kanji = kanjiBook?.active
+  const writing = kanji && mode === "writing"
+  const modes = kanji ? [...REVIEW_MODES, { key:"writing", label:"🖌️ Luyện viết Kanji" }] : REVIEW_MODES
   const availableDirections = useMemo(() => {
+    if (kanji && mode === "writing") return WRITING_DIRECTIONS
     if (kanji && mode === "typing") return YASASHI_TYPING_DIRECTIONS
     if (kanji) return DIRECTIONS_BY_MODE.flashcard
       .map(d => d.key === "kanji" && mode !== "flashcard" ? { ...d, label: "Kanji → Cách đọc" } : d)
@@ -178,7 +181,7 @@ export default function ReviewOptions({
         </h2>
 
         <div className="space-y-3">
-          {REVIEW_MODES.map((item) => (
+          {modes.map((item) => (
             <label
               key={item.key}
               className="
@@ -205,7 +208,7 @@ export default function ReviewOptions({
       {/* ================= DIRECTIONS ================= */}
       <section className="bg-white rounded-xl shadow p-4 sm:p-5">
         <h2 className="font-semibold mb-4 text-sm sm:text-base">
-          🔁 Hướng ôn
+          🔁 {writing ? "Hướng luyện viết" : "Hướng ôn"}
         </h2>
 
         <div className="space-y-3">
@@ -220,10 +223,11 @@ export default function ReviewOptions({
               "
             >
               <input
-                type="checkbox"
+                type={writing ? "radio" : "checkbox"}
+                name={writing ? "writingDirection" : undefined}
                 checked={directions.includes(item.key)}
                 onChange={() =>
-                  toggleDirection(item.key)
+                  writing ? setDirections([item.key]) : toggleDirection(item.key)
                 }
                 className="scale-110 accent-blue-600"
               />
@@ -289,7 +293,7 @@ export default function ReviewOptions({
         </section>
       )}
 
-      {directions.includes("jp_vi") && (
+      {/* {directions.includes("jp_vi") && (
         <section className="bg-white rounded-xl shadow p-4 sm:p-5">
           <h2 className="font-semibold mb-4 text-sm sm:text-base">
             🈂️ Tiếng Nhật
@@ -304,12 +308,12 @@ export default function ReviewOptions({
             <span className="text-sm sm:text-base">Hiện Furigana</span>
           </label>
         </section>
-      )}
+      )} */}
 
       {/* ================= LIMIT ================= */}
       <section className="bg-white rounded-xl shadow p-4 sm:p-5">
         <h2 className="font-semibold mb-4 text-sm sm:text-base">
-          🔢 Số lượng từ mỗi phiên
+          🔢 Số lượng {writing ? "Kanji" : "từ"} mỗi phiên
         </h2>
 
         <div className="relative">
@@ -353,7 +357,7 @@ export default function ReviewOptions({
             />
 
             <span className="text-sm text-gray-400 px-2">
-              từ
+              {writing ? "Kanji" : "từ"}
             </span>
 
             <button
@@ -401,7 +405,7 @@ export default function ReviewOptions({
                     }
                   `}
                 >
-                  {value} từ
+                  {value} {writing ? "Kanji" : "từ"}
                 </button>
               ))}
 
@@ -429,6 +433,7 @@ export default function ReviewOptions({
         </div>
 
         {/* ================= PROGRESS ================= */}
+        {writing && progress && <p className="mt-3 text-sm">Phiên viết gần nhất · {reviewedCount}/{reviewTotal} Kanji</p>}
         {n3Source !== "yasashi" && <div className="mt-5">
           <div
             className="

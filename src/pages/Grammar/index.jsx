@@ -1,7 +1,7 @@
-﻿import { useState, useEffect, useCallback, useRef } from "react"
+import { useState, useEffect, useCallback, useRef } from "react"
 import { Link, NavLink, Routes, Route, useLocation, useSearchParams } from "react-router-dom"
 import { Bookmark, History, GitCompare, LibraryBig, Search } from "lucide-react"
-import { activate } from "../../services/grammarV2.service"
+import { recentlyChecked } from "../../services/grammarV2.service"
 import { Library, useData, useStored } from "./state"
 import { Status } from "./Common"
 import { SearchBar, Results } from "./Search"
@@ -10,7 +10,7 @@ import { Detail, Compare } from "./Reading"
 import { searchUrl } from "./model"
 import "./grammar.css"
 
-function Catalog({ reload, version }) {
+function Catalog({ reload, revision, checking }) {
   const books = useData("curricula"),
     stats = useData("stats")
   const [saved, save, a] = useStored("saved", [])
@@ -30,13 +30,21 @@ function Catalog({ reload, version }) {
   const [params] = useSearchParams()
   const q = params.get("q")?.trim()
   useEffect(() => {
-    if (loc.pathname === "/grammar/search" && q && q.length <= 250) record(loc.pathname + loc.search, q)
+    if (loc.pathname === "/grammar/search" && q && q.length <= 250)
+      record(loc.pathname + loc.search, q)
   }, [loc, q, record])
   const top = useRef(null)
   useEffect(() => {
     if (loc.pathname !== "/grammar/saved") top.current?.scrollIntoView({ block: "start" })
   }, [loc.pathname, loc.search])
-  const ready = stats.data && books.data
+  const ready = stats.data || books.data
+  const catalog = [
+    "/grammar",
+    "/grammar/",
+    "/grammar/categories",
+    "/grammar/curricula",
+    "/grammar/search",
+  ].includes(loc.pathname)
   return (
     <Library.Provider
       value={{
@@ -49,8 +57,10 @@ function Catalog({ reload, version }) {
         history,
         record,
         clear: () => store([]),
-        stats: stats.data,
+        stats: stats.data || { levels: {}, categories: [] },
         books: books.data || [],
+        revision,
+        checking,
         reload,
       }}
     >
@@ -81,12 +91,11 @@ function Catalog({ reload, version }) {
       </nav>
       <SearchBar key={loc.key} />
       {(a || b || c || d) && <p role="alert">Thiết bị không cho phép lưu thay đổi.</p>}
-      <Status request={version} />
-      <Status request={stats} />
-      <Status request={books} />
+      {catalog && <Status request={stats} />}
+      {catalog && <Status request={books} />}
       <Routes>
-        <Route index element={ready && (params.size ? <Results key={loc.key} /> : <Home />)} />
-        <Route path="search" element={ready && <Results key={loc.key} />} />
+        <Route index element={params.size ? <Results key={loc.key} /> : ready && <Home />} />
+        <Route path="search" element={<Results key={loc.key} />} />
         <Route path="categories" element={ready && <Home section="categories" />} />
         <Route path="curricula" element={ready && <Home section="curricula" />} />
         <Route path="curricula/:book/:lesson?" element={<Curriculum key={loc.key} />} />
@@ -99,36 +108,48 @@ function Catalog({ reload, version }) {
     </Library.Provider>
   )
 }
-export default function Grammar() {
-  const [current, set] = useState("")
-  const loaded = useCallback((data) => {
-    activate(data.version)
-    set(data.version)
-  }, [])
-  const version = useData("version", 0, loaded)
-  const last = useRef(0)
-  const retry = version.retry
-  const reload = useCallback(() => {
-    if (Date.now() - last.current < 15000) return
-    last.current = Date.now()
-    retry()
-  }, [retry])
 
+export default function Grammar() {
+  const version = useData("version")
+  const [reconnect, setReconnect] = useState(0)
+  const revision = (version.data?.version || "") + "|" + reconnect
+  const checking = version.isLoading || version.isValidating
+  const retry = version.retry
+  const location = useLocation()
+  const lastMismatch = useRef(0)
+  const last = useRef(0)
+  const reload = useCallback(
+    (reason) => {
+      if (reason === "mismatch") {
+        if (Date.now() - lastMismatch.current < 15000) return
+        lastMismatch.current = Date.now()
+      } else if (Date.now() - last.current < 15000) return
+      last.current = Date.now()
+      retry()
+    },
+    [retry],
+  )
   useEffect(() => {
-    window.addEventListener("online", reload)
+    if (!last.current) last.current = Date.now()
+    else if (!recentlyChecked()) reload()
+  }, [location.key, reload])
+  useEffect(() => {
+    function online() {
+      setReconnect((n) => n + 1)
+      retry()
+    }
+    window.addEventListener("online", online)
     window.addEventListener("focus", reload)
     return () => {
-      window.removeEventListener("online", reload)
+      window.removeEventListener("online", online)
       window.removeEventListener("focus", reload)
     }
-  }, [reload])
+  }, [retry, reload])
   return (
     <div className="gv">
-      {current ? (
-        <Catalog key={current} version={version} reload={reload} />
-      ) : (
-        <Status request={version} />
-      )}
+      <Library.Provider value={{ revision, reload, checking }}>
+        <Catalog checking={checking} revision={revision} reload={reload} />
+      </Library.Provider>
     </div>
   )
 }

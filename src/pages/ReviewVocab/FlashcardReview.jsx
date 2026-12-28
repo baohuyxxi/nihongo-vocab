@@ -78,7 +78,9 @@ export default function FlashcardReview({
   const [flipDelay, setFlipDelay] = useState(4000)
   const [listening, setListening] = useState(savedProgress?.listening === true)
   const [repeatTransition, setRepeatTransition] = useState(0)
-  const { speak: speakJapanese, stop: stopSpeech, available: speechAvailable } = useJapaneseSpeech()
+  const { speak: speakJapanese, stop: stopSpeech, available: speechAvailable, speechError } = useJapaneseSpeech({
+    allowLanguageFallback: true,
+  })
   const [processing, setProcessing] = useState(false)
   const [repeatMap, setRepeatMap] = useState(savedProgress?.repeatMap || {})
   const [startTime, setStartTime] = useState(savedProgress?.startTime || Date.now())
@@ -575,6 +577,7 @@ export default function FlashcardReview({
       <div className="flex shrink-0 justify-center">
         <FlashcardNav index={index} total={list.length} onPrev={prev} onNext={next} />
       </div>
+      {speechError && <p role="alert" className="text-center text-sm">{speechError}</p>}
 
       <div className="flex shrink-0 justify-center">
         <FlashcardControls onKnown={markKnown} onUnknown={markUnknown} />

@@ -12,7 +12,7 @@ export const getRelatedWords = (curriculum, selections, signal) =>
   api.get("/kanji-curriculum/vocabulary", { signal, params: { curriculum, selections: JSON.stringify(selections) } })
 export const openKanjiSession = (body, signal) => api.post("/kanji/review-session", body, { signal })
 export const saveKanjiAnswer = body => api.post("/kanji/review-session/complete", body)
-export const getCurriculumEntries = params => api.get('/kanji-curriculum/entries', { params });
+export const getCurriculumEntries = (params, signal) => api.get('/kanji-curriculum/entries', { params, signal });
 export const getKanjiSession = params => api.get('/kanji/review-session', { params, headers: headers() });
 export const completeKanjiQuestion = body => api.post('/kanji/review-session/complete', body, { headers: headers() });
 

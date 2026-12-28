@@ -1,5 +1,36 @@
+import { useRef } from "react"
+
 import FlashcardFront from "./FlashcardFront"
 import FlashcardBack from "./FlashcardBack"
+
+function AnswerSpeaker({ onSpeak }) {
+    const lastTap = useRef(-Infinity)
+    return (
+        <button
+            type="button"
+            aria-label="Đọc từ"
+            title="Phát âm tiếng Nhật"
+            className="flashcard-control flashcard-speaker absolute right-3 top-2 z-20 grid size-11 place-items-center rounded-full bg-white/90 text-xl shadow-sm active:scale-95 sm:right-5 sm:top-3 sm:size-12 sm:text-2xl"
+            onTouchEnd={(event) => {
+                if (event.touches.length || event.changedTouches.length !== 1) return
+                const { clientX, clientY } = event.changedTouches[0]
+                const rect = event.currentTarget.getBoundingClientRect()
+                if (clientX < rect.left || clientX > rect.right ||
+                    clientY < rect.top || clientY > rect.bottom) return
+                lastTap.current = performance.now()
+                onSpeak()
+            }}
+            onClick={(event) => {
+                // Ignore the compatibility click after a tap, but keep keyboard activation.
+                if (event.detail && performance.now() - lastTap.current < 700) return
+                onSpeak()
+            }}
+        >
+            🔊
+        </button>
+    )
+}
+
 export default function Flashcard({
     segments, front,
     back,
@@ -25,7 +56,7 @@ export default function Flashcard({
 
         <div
             className="
-                w-full
+                relative w-full
                 max-w-[95vw]
                 sm:max-w-2xl
                 md:max-w-3xl
@@ -41,12 +72,11 @@ export default function Flashcard({
                 lg:max-h-[460px]
             "
 
-            onClick={onFlip}
-
-            {...touchHandlers}
         >
 
             <div
+                onClick={onFlip}
+                {...touchHandlers}
                 className={`
                     relative
                     w-full
@@ -124,7 +154,9 @@ export default function Flashcard({
                 />
 
             </div>
-
+            {showAnswer && onSpeak && (direction === "kanji" || direction === "vi_jp") && (
+                <AnswerSpeaker onSpeak={onSpeak} />
+            )}
         </div>
     )
 }

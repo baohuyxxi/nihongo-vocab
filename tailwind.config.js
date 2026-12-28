@@ -1,3 +1,5 @@
+import defaultTheme from 'tailwindcss/defaultTheme.js'
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: [
@@ -5,7 +7,11 @@ export default {
     "./src/**/*.{js,jsx,ts,tsx}",
   ],
   theme: {
-    extend: {},
+    extend: {
+      fontFamily: {
+        sans: ["var(--font-japanese)", ...defaultTheme.fontFamily.sans],
+      },
+    },
   },
   plugins: [],
 }

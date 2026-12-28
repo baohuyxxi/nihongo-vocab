@@ -38,7 +38,6 @@ export default function KanjiText({ text }) {
         ref={word}
         lang="ja"
         className="shrink-0 whitespace-pre font-light leading-tight"
-        style={{ fontFamily: '"Yu Mincho", "Hiragino Mincho ProN", "MS Mincho", serif' }}
       >
         {text}
       </span>

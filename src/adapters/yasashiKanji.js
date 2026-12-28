@@ -1,4 +1,9 @@
 export const YASASHI_KANJI_CURRICULUM = "yasashi-n3-kanji"
+export const WRITING_DIRECTIONS = [
+  { key: "meaning", label: "Nghĩa tiếng Việt → Viết Kanji" },
+  { key: "reading", label: "Cách đọc → Viết Kanji" },
+  { key: "combined", label: "Nghĩa và cách đọc → Viết Kanji" },
+]
 export const YASASHI_TYPING_DIRECTIONS = [
   { key: "vi_jp", label: "Việt → Nhật" },
   { key: "kanji", label: "Kanji → Cách đọc" },
@@ -29,14 +34,14 @@ export function errorText(error) {
     : error.message)
 }
 
-export function getLessons(response) {
+export function getLessons(response, writing = false) {
   requireData(response?.success && Array.isArray(response.data))
   const available = new Set()
   for (const group of response.data) {
     requireData(Number.isInteger(group?.chapter) && Array.isArray(group.lessons))
     for (const row of group.lessons) {
       requireData(Number.isInteger(row?.lesson) && Number.isInteger(row.vocabularyCount))
-      if (row.vocabularyCount > 0) available.add(pairKey({ chapter: group.chapter, lesson: row.lesson }))
+      if ((writing ? row.kanjiCount : row.vocabularyCount) > 0) available.add(pairKey({ chapter: group.chapter, lesson: row.lesson }))
     }
   }
   return available

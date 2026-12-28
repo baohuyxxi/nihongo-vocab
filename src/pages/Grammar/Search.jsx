@@ -2,7 +2,7 @@
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import { Search, X, SlidersHorizontal } from "lucide-react"
 import { Library, useData } from "./state"
-import { filters, encode, query, pageOf, itemUrl, searchUrl } from "./model"
+import { normalize, filters, encode, query, pageOf, itemUrl, searchUrl } from "./model"
 import { Status, List } from "./Common"
 export function SearchBar() {
   const [params] = useSearchParams(),
@@ -19,7 +19,27 @@ export function SearchBar() {
     visible ? "suggest?" + query({ ...filters(params), q, mode: "keyword", limit: 8 }) : null,
     300,
   )
-  const options = request.data || []
+  const index = useData(visible ? "index" : null)
+  const needle = normalize(q)
+  const { jlpt, category, book, lesson, group } = filters(params)
+  const options =
+    request.data ??
+    (needle && visible
+      ? index.data
+          ?.filter(
+            (x) =>
+              (!jlpt || jlpt === x.jlpt) &&
+              (!group || group === x.groupKey) &&
+              (!category || x.categories.includes(category)) &&
+              (!(book || lesson) ||
+                x.locations.some(
+                  (l) => (!book || l.book === book) && (!lesson || l.node === lesson),
+                )) &&
+              Object.values(x.terms).some((terms) => terms.some((t) => t.includes(needle))),
+          )
+          .slice(0, 8)
+      : null) ??
+    []
   function submit(e) {
     e.preventDefault()
     if (!q || ime || value.length > 250) return
@@ -97,12 +117,16 @@ export function SearchBar() {
             <X size={18} />
           </button>
         )}
-        <button className="g-primary" aria-label="Tìm kiếm" disabled={!q || ime || value.length > 250}>
+        <button
+          className="g-primary"
+          aria-label="Tìm kiếm"
+          disabled={!q || ime || value.length > 250}
+        >
           <Search size={21} />
         </button>
         {visible && (
           <div className="g-popup" id="gv-options" role="listbox">
-            <Status request={request} />
+            {!options.length && <Status request={request} />}
             {options.map((x, i) => (
               <Link
                 role="option"

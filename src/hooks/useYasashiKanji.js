@@ -1,8 +1,9 @@
+import { useWritingSelection } from "./useWritingSelection"
 import { useEffect, useMemo, useState } from "react"
 import useLocalStorage from "./useLocalStorage"
 import { YASASHI_KANJI_LESSONS as lessons } from "../constants/yasashiN3"
 import { getCurriculum } from "../services/kanjiCurriculum.service"
-import { validTypingDirections, errorText, getLessons, pairKey, YASASHI_KANJI_CURRICULUM as curriculum } from "../adapters/yasashiKanji"
+import { WRITING_DIRECTIONS, validTypingDirections, errorText, getLessons, pairKey, YASASHI_KANJI_CURRICULUM as curriculum } from "../adapters/yasashiKanji"
 
 import { migrateKanjiSessions } from "../utils/migrateKanjiSessions"
 import { latestSession } from "../utils/yasashiKanjiStorage"
@@ -24,7 +25,9 @@ export default function useYasashiKanji(isYasashi) {
   const [mode, setMode] = useLocalStorage(curriculum + ":mode", "flashcard")
   const generalDirections = useLocalStorage(curriculum + ":directions", ["jp_vi"])
   const typingDirections = useLocalStorage(curriculum + ":typing:directions", ["vi_jp"])
-  const [directions, setDirections] = mode === "typing" ? typingDirections : generalDirections
+  const writing = mode === "writing"
+  const writingDirections = useLocalStorage(curriculum + ":writing:directions", ["combined"])
+  const [directions, setDirections] = writing ? writingDirections : mode === "typing" ? typingDirections : generalDirections
   const [limit, setReviewLimit] = useLocalStorage(curriculum + ":limit", null)
   const [attempt, setAttempt] = useState(0)
   const [overview, setOverview] = useState(null)
@@ -46,7 +49,7 @@ export default function useYasashiKanji(isYasashi) {
       if (cache?.version === 1) {
         try {
           const available = getLessons({ success: true, data: cache.value })
-          setOverview({ available })
+          setOverview({ available, writing: getLessons({ success: true, data: cache.value }, true) })
           const age = Date.now() - cache.timestamp
           if (age >= 0 && age < freshness) return schedule(freshness - age)
         } catch {
@@ -56,7 +59,7 @@ export default function useYasashiKanji(isYasashi) {
       const started = Date.now()
       const response = await dedupeYasashiRequest(overviewKey, () => getCurriculum(curriculum, signal))
       if (!current()) return
-      setOverview({ available: getLessons(response) })
+      setOverview({ available: getLessons(response), writing: getLessons(response, true) })
       schedule(freshness)
       writeYasashiCache(overviewKey, response.data, curriculum, null, started)
     }
@@ -73,7 +76,9 @@ export default function useYasashiKanji(isYasashi) {
   const selections = useMemo(() => lessons.filter(p =>
     pairs.some(q => pairKey(p) === pairKey(q))
   ), [pairs])
-  const request = { curriculum, contentType: "vocabulary", selections, mode, directions, limit }
+  const selection = useWritingSelection(active && writing, selections, directions[0])
+  const request = { curriculum, selections, mode, directions, limit,
+    ...(writing ? { contentType:"kanji", kanjiIds:selection.selected } : {contentType:"vocabulary"}) }
   const [latest, setLatest] = useState(null)
   const saved = latest?.mode === mode ? latest : null
   useEffect(() => {
@@ -96,14 +101,15 @@ export default function useYasashiKanji(isYasashi) {
       window.removeEventListener("storage", refresh)
     }
   }, [active, mode])
-  const canStart = Boolean(selections.length && (mode === "typing"
+  const canStart = writing ? Boolean(selection.selected.length && directions.length===1 &&
+    WRITING_DIRECTIONS.some(d=>d.key===directions[0])) : Boolean(selections.length && (mode === "typing"
     ? validTypingDirections(directions)
     : directions.length && directions.every(d => ["jp_vi", "vi_jp", "kanji", "image"].includes(d))))
   return {
-    active, toggle, request, saved,
+    active, toggle, request, saved, selection,
     error: overview?.error,
     retry: () => setAttempt(n => n + 1),
-    disabled: item => !overview?.available?.has(pairKey(item)) &&
+    disabled: item => !(writing ? overview?.writing : overview?.available)?.has(pairKey(item)) &&
       !selections.some(p => pairKey(p) === pairKey(item)),
     options: {
       mode, setMode, directions, setDirections, reviewLimit: limit, setReviewLimit,

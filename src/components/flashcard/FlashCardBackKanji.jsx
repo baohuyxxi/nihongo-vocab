@@ -1,5 +1,4 @@
 import { observeTextSize } from "../../utils/observeTextSize";
-import { speakerEvents } from "./speakerEvents";
 
 import { useLayoutEffect, useRef } from "react";
 
@@ -26,7 +25,6 @@ const getText = (...values) => {
 
 export default function FlashCardBackKanji({
   back,
-  onSpeak,
 }) {
   const jpRef = useRef(null);
   const wrapperRef = useRef(null);
@@ -57,7 +55,7 @@ export default function FlashCardBackKanji({
       const available = wrapper.clientWidth;
       if (!available) return;
 
-      // Measure the unbroken word, excluding the space reserved for the speaker.
+      // Measure the unbroken word, excluding horizontal padding.
       el.style.fontSize = `${MAX_SIZE}px`;
       const style = getComputedStyle(el);
       const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
@@ -79,12 +77,7 @@ export default function FlashCardBackKanji({
 
     fitText();
 
-    const stop = observeTextSize(wrapper, fitText);
-    document.fonts?.addEventListener("loadingdone", fitText);
-    return () => {
-      stop();
-      document.fonts?.removeEventListener("loadingdone", fitText);
-    };
+    return observeTextSize(wrapper, fitText);
   }, [japaneseText]);
 
   if (!back) return null;
@@ -138,38 +131,13 @@ export default function FlashCardBackKanji({
           style={{ lineHeight: 1.2, WebkitTextSizeAdjust: "100%" }}
           className="
             w-max shrink-0 whitespace-nowrap
-            px-8 sm:px-12
+            px-2
             text-center
             font-normal
           "
         >
           {japaneseText}
         </span>
-
-        {onSpeak && (
-          <button
-            {...speakerEvents}
-            type="button"
-            onClick={(event) => {
-              event.stopPropagation();
-              onSpeak?.(japaneseText);
-            }}
-            className="
-              absolute right-0 top-1/2 z-10
-              after:absolute after:right-0 after:top-1/2
-              after:h-11 after:w-8 sm:after:w-11 after:-translate-y-1/2
-              -translate-y-1/2
-              text-xl
-              transition
-              hover:scale-110
-              active:scale-95
-              sm:text-2xl
-            "
-            aria-label="Đọc từ"
-          >
-            🔊
-          </button>
-        )}
       </div>
     </div>
   );

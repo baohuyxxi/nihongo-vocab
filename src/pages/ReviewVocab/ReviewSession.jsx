@@ -1,3 +1,4 @@
+import WritingReview from "./writing/WritingReview"
 
 import { isKanjiBook, invalidate, recordAnswer } from "../../utils/yasashiKanjiStorage"
 import { errorText } from "../../adapters/yasashiKanji"
@@ -201,7 +202,7 @@ export default function ReviewSession() {
         </button>
 
         <div className="truncate text-right text-gray-500">
-          🧠 {mode}
+          {mode==="writing" ? "🖌️ Luyện viết" : "🧠 "+mode}
 
           {" • "}
 
@@ -211,12 +212,13 @@ export default function ReviewSession() {
 
           {" • "}
 
-          🔁 {(reviewConfig.directions || []).join(", ")}
+          {mode==="writing" ? "Lưu trên thiết bị" : "🔁 "+(reviewConfig.directions || []).join(", ")}
         </div>
       </div>
 
       {book && saveError && <p role="alert" className="text-red-600">{saveError}</p>}
       <div inert={book && (saving || invalid)} className="contents">
+      {book && mode === "writing" && <WritingReview key={session.reviewId} session={session} />}
       {/* FLASHCARD */}
 
       {mode === "flashcard" && (

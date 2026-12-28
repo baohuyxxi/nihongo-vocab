@@ -1,6 +1,6 @@
 .kanji-print-root {
   color: #111827;
-  font-family: "Noto Sans JP", "Yu Gothic", "Hiragino Kaku Gothic ProN", sans-serif;
+  font-family: var(--font-japanese), sans-serif;
 }
 
 .kanji-print-root :is(.text-slate-900, .text-slate-800, .text-slate-700) {
@@ -180,7 +180,7 @@
   height: 100%;
   align-items: center;
   justify-content: center;
-  font-family: "Noto Serif JP", "Yu Mincho", "Hiragino Mincho ProN", serif;
+  font-family: var(--font-japanese), serif;
   font-size: var(--worksheet-kanji-font-size);
   line-height: 1;
 }

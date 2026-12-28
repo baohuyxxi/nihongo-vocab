@@ -1,3 +1,4 @@
+import JapaneseFontSettings from "./JapaneseFontSettings"
 import SeasonalSettings from "../../seasonal/SeasonalSettings"
 import { useNavigate } from "react-router-dom"
 import {
@@ -69,6 +70,7 @@ export default function SettingsPage() {
                         )
                     })}
                 </div>
+                <JapaneseFontSettings />
             </section>
 
             <JapaneseTtsSettings />
