@@ -10,11 +10,11 @@ const errors = {
   500: "Máy chủ gặp lỗi.",
 }
 export function Status({ request: r }) {
-  if (r.loading) return <p role="status">Đang tải…</p>
+  if (r.isLoading) return <p role="status">Đang tải…</p>
   if (r.error)
     return (
       <p role="alert">
-        {errors[r.error] || "Không tải được dữ liệu. Kiểm tra kết nối."} {r.body && "Đang dùng bản lưu."}{" "}
+        {errors[r.error] || "Không tải được dữ liệu. Kiểm tra kết nối."}{" "}
         <button onClick={r.retry}>Thử lại</button>
       </p>
     )

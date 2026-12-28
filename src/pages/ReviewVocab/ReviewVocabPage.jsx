@@ -1,3 +1,4 @@
+import { startWriting } from "../../services/writingSession"
 import { useNavigate, useSearchParams }
   from "react-router-dom"
 
@@ -46,6 +47,13 @@ function ReviewConfigScreen({ preset }) {
 
   const book = review.kanjiBook
   const openBook = resume => {
+    if (!resume && book.request.mode==="writing"){
+      try {
+        const reviewId=startWriting(book.request,book.selection.items)
+        navigate("/review-session",{state:{kanjiRequest:{...book.request,reviewId}}})
+      } catch(error){window.alert(error.message)}
+      return
+    }
     setIsStarting(true)
     navigate("/review-session", { state: {
       kanjiRequest: resume ? { ...book.saved.request, reviewId: book.saved.reviewId } : book.request,

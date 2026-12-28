@@ -1,3 +1,4 @@
+import WritingSelection from "./WritingSelection"
 import { TOPICS } from "../../constants/topics";
 import { N3_TOPICS } from "../../constants/n3Units";
 import { PART_OF_SPEECH } from "../../constants/partOfSpeech";
@@ -308,6 +309,9 @@ export default function ReviewContent({
             isDisabled={kanjiBook?.active ? kanjiBook.disabled : undefined}
             selected={yasashiPairs} onChange={setYasashiPairs}
           />
+          {kanjiBook?.active && kanjiBook.request.mode === "writing" && yasashiPairs.length > 0 && (
+            <WritingSelection selection={kanjiBook.selection} />
+          )}
         </div>
       )}
 

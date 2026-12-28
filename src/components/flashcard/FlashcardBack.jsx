@@ -96,10 +96,7 @@ export default function FlashcardBack({
 
                     /* KANJI MODE */
 
-                    <FlashCardBackKanji
-                        back={back}
-                        onSpeak={onSpeak}
-                    />
+                    <FlashCardBackKanji back={back} />
 
                 ) : isJP ? (
 
@@ -111,7 +108,7 @@ export default function FlashcardBack({
             px-2 py-4
           ">
                         {hasKanji && hanVietText ? (
-                            <div className="flashcard-hanviet shrink-0 text-sm sm:text-base">
+                            <div className="flashcard-hanviet max-w-full px-10 break-words shrink-0 text-sm sm:text-base">
                                 Hán Việt: {hanVietText}
                             </div>
                         ) : null}
@@ -122,7 +119,6 @@ export default function FlashcardBack({
                             showFurigana={showFurigana}
                             fitJapanese
                             autoPlay={false}
-                            onSpeak={onSpeak}
                         />
                     </div>
 

@@ -80,6 +80,15 @@ export function restoreSession(snapshot, detail, allowCompleted = false) {
   if (!isKanjiBook(request) || !reviewId || !request.selections?.length ||
       !request.directions?.length || !progress || !(Date.parse(expiresAt) > Date.now())) return null
   const { mode } = request
+  if(mode==="writing"){
+    const {questions,results,revision}=snapshot
+    if(!Array.isArray(request.kanjiIds)||!Array.isArray(questions)||!Array.isArray(results)||
+       !Number.isInteger(revision)||questions.length!==progress.remaining||
+       progress.completed!==!questions.length||(progress.completed&&!allowCompleted)||
+       questions.some(q=>!q?.id||!q.kanji||!Array.isArray(q.examples)||
+        ![q.meanings,q.hanViet,q.on,q.kun].every(Array.isArray)))return null
+    return {...snapshot,mode}
+  }
   if (mode === "flashcard") {
     const { cards, navigationKey } = snapshot
     if (!Array.isArray(cards) || !cards.length || cards.length !== progress.total ||

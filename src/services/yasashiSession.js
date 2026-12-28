@@ -10,6 +10,11 @@ export async function loadYasashiSession({ reviewId, ...request }, navigationKey
   const key = sessionKey(request.mode)
   const saved = readSnapshot(key)
   const reload = saved && saved.navigationKey === navigationKey
+  if (request.mode === "writing") {
+    const session=latestSession("writing",true)
+    if (!session || session.reviewId!==reviewId) throw new Error("Phiên viết đã hết hạn hoặc được thay thế.")
+    return session
+  }
   if (reviewId || reload) {
     const session = latestSession(request.mode, reload)
     if (!session || (reviewId && session.reviewId !== reviewId)) {

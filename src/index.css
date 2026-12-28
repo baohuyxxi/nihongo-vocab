@@ -2,7 +2,12 @@
 @tailwind components;
 @tailwind utilities;
 
+.font-japanese {
+  @apply font-sans;
+}
+
 :root {
+  --font-japanese: "Minna-ud-kyokasho";
   color-scheme: light;
   --color-background: #f3f4f6;
   --color-background-secondary: #f9fafb;
@@ -367,7 +372,13 @@ body {
 }
 
 .backface-hidden {
+  -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
+}
+
+.flashcard-front[inert],
+.flashcard-back[inert] {
+  pointer-events: none;
 }
 
 .rotate-y-180 {

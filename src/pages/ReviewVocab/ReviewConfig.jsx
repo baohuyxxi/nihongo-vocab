@@ -1,3 +1,4 @@
+import { sameWritingScope } from "../../services/writingSession"
 import { useRef } from "react";
 
 import ReviewOptions from "../../components/reviewConfig/ReviewOptions";
@@ -62,6 +63,7 @@ export default function ReviewConfig({
   const isDragging = useRef(false);
 
   const dragMode = useRef("add");
+  const matchingWriting = kanjiBook?.active && sameWritingScope(kanjiBook.saved?.request,kanjiBook.request)
   const isExamSelected = mode === "typing" && typingMode === "exam";
 
   return (
@@ -165,7 +167,7 @@ export default function ReviewConfig({
           ▶️ Tiếp tục ôn
         </button>}
 
-        <button
+        {!matchingWriting && <button
           type="button"
           onClick={onStart}
           disabled={!canStart || isStarting}
@@ -189,7 +191,7 @@ export default function ReviewConfig({
           "
         >
           {!kanjiBook?.active && isExamSelected ? "📝 Bắt đầu kiểm tra" : "🚀 Bắt đầu ôn mới"}
-        </button>
+        </button>}
       </div>
     </div>
   );

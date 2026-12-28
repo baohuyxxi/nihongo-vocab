@@ -1,0 +1,39 @@
+﻿.writing-pad {
+  display: block;
+  width: min(100%, 56vh, 510px);
+  aspect-ratio: 1;
+  margin: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: crosshair;
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  border-radius: 1rem;
+  box-shadow: inset 0 0 0 1px var(--color-border-primary);
+}
+.writing-pad > * {
+  pointer-events: none;
+}
+.writing-demo {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: kanji-write 0.7s linear forwards;
+}
+@keyframes kanji-write {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.writing-tools button {
+  min-height: 44px;
+  border-radius: 0.65rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  padding: 0.35rem 0.5rem;
+}
+.writing-tools button:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}

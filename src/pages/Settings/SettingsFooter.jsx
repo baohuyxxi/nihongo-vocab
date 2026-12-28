@@ -1,3 +1,4 @@
+import { clearGrammarCache } from "../../services/grammarV2.service"
 import { useRef } from "react"
 import { CalendarDays, Info, Trash2 } from "lucide-react"
 
@@ -8,14 +9,15 @@ const time = buildTime.toLocaleTimeString("en-GB", {
 })
 const date = buildTime.toLocaleDateString("en-GB", { timeZone })
 
-function clearCache() {
+async function clearCache(event) {
+    const dialog = event.currentTarget.closest('dialog')
     try {
-        window.localStorage.clear()
+        await clearGrammarCache()
     } catch {
         window.alert("Trình duyệt đang chặn truy cập bộ nhớ cục bộ.")
         return
     }
-    window.location.reload()
+    dialog?.close()
 }
 
 export default function SettingsFooter() {
@@ -49,14 +51,14 @@ export default function SettingsFooter() {
             >
                 <h2 id="clear-cache-title" className="text-lg font-bold">Xóa bộ nhớ đệm?</h2>
                 <p id="clear-cache-description" className="theme-muted mt-3 text-sm leading-6">
-                    Toàn bộ dữ liệu lưu trên trình duyệt, bao gồm cài đặt cá nhân, dữ liệu bộ nhớ đệm và tiến độ ôn tập lưu cục bộ sẽ bị xóa. Dữ liệu trên máy chủ không bị ảnh hưởng.
+                    Chỉ xóa bộ nhớ đệm Ngữ pháp V2. Các mẫu đã lưu, lịch sử, tiến độ học và cài đặt cá nhân vẫn được giữ lại.
                 </p>
                 <div className="mt-5 flex flex-wrap justify-end gap-3 text-sm font-semibold">
                     <button type="button" className="theme-selector-option rounded-lg px-4 py-2.5" onClick={() => dialog.current.close()}>
                         Hủy
                     </button>
                     <button type="button" className="rounded-lg bg-red-600 px-4 py-2.5 text-white hover:bg-red-700" onClick={clearCache}>
-                        Xóa tất cả
+                        Xóa bộ nhớ đệm
                     </button>
                 </div>
             </dialog>
