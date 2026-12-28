@@ -78,7 +78,6 @@ export default function ReviewOptions({
   // Danh sách hướng ôn tương ứng với mode
   const kanji = kanjiBook?.active
   const writing = kanji && mode === "writing"
-  const modes = kanji ? [...REVIEW_MODES, { key:"writing", label:"🖌️ Luyện viết Kanji" }] : REVIEW_MODES
   const availableDirections = useMemo(() => {
     if (kanji && mode === "writing") return WRITING_DIRECTIONS
     if (kanji && mode === "typing") return YASASHI_TYPING_DIRECTIONS
@@ -89,6 +88,10 @@ export default function ReviewOptions({
       DIRECTIONS_BY_MODE.flashcard
     );
   }, [mode, kanji]);
+
+  useEffect(() => {
+    if (mode === "writing") setMode("flashcard");
+  }, [mode, setMode]);
 
   // Tự động loại bỏ hướng ôn không hợp lệ
   useEffect(() => {
@@ -181,7 +184,7 @@ export default function ReviewOptions({
         </h2>
 
         <div className="space-y-3">
-          {modes.map((item) => (
+          {REVIEW_MODES.map((item) => (
             <label
               key={item.key}
               className="
