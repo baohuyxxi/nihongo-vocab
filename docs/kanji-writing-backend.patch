@@ -1,0 +1,199 @@
+diff --git a/src/models/KanjiReviewHistory.js b/src/models/KanjiReviewHistory.js
+index d7e7aec..593cdde 100644
+--- a/src/models/KanjiReviewHistory.js
++++ b/src/models/KanjiReviewHistory.js
+@@ -54,7 +54,7 @@ const KanjiReviewHistorySchema = new Schema(
+     },
+     mode: {
+       type: String,
+-      enum: ["flashcard", "quiz", "typing"],
++      enum: ["flashcard", "quiz", "typing", "writing"],
+       default: "flashcard",
+     },
+     directions: {
+@@ -66,6 +66,16 @@ const KanjiReviewHistorySchema = new Schema(
+       default: 20,
+       min: 1,
+     },
++    kanjiIds: { type: [Schema.Types.ObjectId], default: undefined },
++    revision: Number,
++    results: {
++      type: [new Schema({
++        kanjiId: String, grade: { type: String, enum: ["good", "failed", "improve", "ungraded"] },
++        order: Boolean, direction: Boolean, shape: Boolean,
++        seconds: Number, attempts: Number, completions: Number, needsPractice: Boolean,
++      }, { _id: false })],
++      default: undefined,
++    },
+     selectedIds: {
+       type: [ItemSelectionSchema],
+       default: [],
+diff --git a/src/services/kanjiReview.service.js b/src/services/kanjiReview.service.js
+index 5c037df..ac77fd8 100644
+--- a/src/services/kanjiReview.service.js
++++ b/src/services/kanjiReview.service.js
+@@ -1,3 +1,4 @@
++import { writingScope, writingSession, recordWriting } from "./kanjiWriting.service.js";
+ 
+ import { YASASHI, parsePairs, relatedWords } from "./yasashiKanji.service.js";
+ import mongoose from "mongoose";
+@@ -145,14 +146,15 @@ export const parseReviewScope = (query = {}) => {
+     "days"
+   );
+ 
+-  const contentType = yasashi ? "vocabulary" : query.contentType || "both";
++  const writing = yasashi && query.mode === "writing";
++  const contentType = writing ? "kanji" : yasashi ? "vocabulary" : query.contentType || "both";
+   const mode = query.mode || "flashcard";
+ 
+   if (!["kanji", "vocabulary", "both"].includes(contentType)) {
+     fail("Invalid contentType");
+   }
+ 
+-  if (!["flashcard", "quiz", "typing"].includes(mode)) {
++  if (!writing && !["flashcard", "quiz", "typing"].includes(mode)) {
+     fail("Invalid mode");
+   }
+ 
+@@ -167,7 +169,7 @@ export const parseReviewScope = (query = {}) => {
+     directions.push("kanji");
+   }
+ 
+-  if (directions.some((v) => !VALID_DIRECTIONS.includes(v))) {
++  if (!writing && directions.some((v) => !VALID_DIRECTIONS.includes(v))) {
+     fail("Invalid review direction");
+   }
+ 
+@@ -190,6 +192,7 @@ export const parseReviewScope = (query = {}) => {
+   return {
+     curriculum,
+     ...(yasashi && { selections: parsePairs(query) }),
++    ...(writing && writingScope(query)),
+     weeks,
+     days,
+     contentType,
+@@ -758,9 +761,11 @@ export const createReviewSession = async (
+     if (JSON.stringify(parseReviewScope(input)) !== JSON.stringify(original)) {
+       fail("Review session scope mismatch");
+     }
++    if (original.mode === "writing") return writingSession(original, saved);
+     return yasashiSession(original, saved);
+   }
+   const scope = parseReviewScope(query);
++  if (scope.mode === "writing") return writingSession(scope, null, query.clientId);
+   if (scope.curriculum === YASASHI) return yasashiSession(scope);
+ 
+   const selectedItems =
+@@ -939,6 +944,7 @@ export const completeReviewSession = async (
+   }
+ 
+   if (history.curriculum === YASASHI && history.expiresAt <= new Date()) fail("Session expired", 410);
++  if (history.mode === "writing") return recordWriting(history, payload);
+   const item = normalizeSelection({ ...payload, direction: history.curriculum === YASASHI
+     ? payload.direction || (history.directions.length === 1 && history.directions[0]) : undefined });
+ 
+diff --git a/src/services/kanjiWriting.service.js b/src/services/kanjiWriting.service.js
+new file mode 100644
+index 0000000..b6e40e7
+--- /dev/null
++++ b/src/services/kanjiWriting.service.js
+@@ -0,0 +1,99 @@
++import { createHash, randomUUID } from "node:crypto";
++import History from "../models/KanjiReviewHistory.js";
++import { lessonEntries } from "./yasashiKanji.service.js";
++import { shuffle } from "../utils/shuffle.js";
++
++function fail(message, status = 400) {
++  throw Object.assign(new Error(message), { status });
++}
++
++export function writingScope(query) {
++  const { kanjiIds, directions, contentType } = query;
++  if (contentType !== "kanji" || !Array.isArray(directions) || directions.length !== 1 ||
++      !["meaning", "reading", "combined"].includes(directions[0]) ||
++      !Array.isArray(kanjiIds) || !kanjiIds.length ||
++      kanjiIds.some(id => !/^[a-f0-9]{24}$/.test(String(id)))) fail("Invalid writing selection");
++  return { kanjiIds: [...new Set(kanjiIds.map(String))].sort() };
++}
++
++export async function writingSession(scope, history, clientId) {
++  const direction = scope.directions[0];
++  const pool = new Map();
++  for (const { kanjiId: k, vocabularyIds } of await lessonEntries(scope)) {
++    if (!k || k.status === "inactive" || !/^\p{Script=Han}$/u.test(k.kanji)) continue;
++    const on = k.onyomi.map(r => r.reading);
++    const kun = k.kunyomi.map(r => r.reading);
++    if ((direction !== "meaning" && !on.length && !kun.length) ||
++        (direction !== "reading" && !k.meanings.length)) continue;
++    pool.set(String(k._id), {
++      id: String(k._id), kanji: k.kanji, direction, meanings: k.meanings,
++      hanViet: k.hanViet ?? [], on, kun,
++      examples: vocabularyIds.filter(v => v.status !== "inactive").slice(0, 3)
++        .map(({ word, hiragana, meaning }) => ({ word, hiragana, meaning })),
++    });
++  }
++  if (!history) {
++    if (typeof clientId !== "string" || !/^[a-f0-9-]{36}$/i.test(clientId)) fail("Invalid writing client");
++    if (scope.kanjiIds.some(id => !pool.has(id))) fail("Kanji outside selected lessons");
++    const selectedIds = shuffle(scope.kanjiIds).slice(0, scope.limit ?? scope.kanjiIds.length)
++      .map(itemId => ({ itemType: "kanji", itemId, direction }));
++    // Reuse the unique sessionKey index to serialize identical starts on one device.
++    const sessionKey = "writing:" + createHash("sha256").update(JSON.stringify([clientId, scope])).digest("hex");
++    await History.updateOne({ sessionKey, expiresAt: { $lte: new Date() } },
++      { $set: { status: "expired", sessionKey: sessionKey + ":" + randomUUID() } });
++    try {
++      history = await History.findOneAndUpdate({ sessionKey }, { $setOnInsert: {
++        ...scope, selectedIds, remainingIds: selectedIds, revision: 0, results: [],
++      } }, { upsert: true, new: true, runValidators: true }).lean();
++    } catch (err) {
++      if (err.code !== 11000) throw err;
++      history = await History.findOne({ sessionKey }).lean();
++      if (!history) fail("Retry writing session", 409);
++    }
++  }
++  if (history.expiresAt <= new Date()) fail("Session expired", 410);
++  const questions = history.remainingIds.map(i => pool.get(String(i.itemId)));
++  if (questions.some(q => !q)) fail("Saved question unavailable", 409);
++  const total = history.selectedIds.length;
++  return {
++    mode: "writing",
++    data: { mode: "writing", questions, results: history.results, revision: history.revision },
++    meta: { ...scope, reviewId: String(history._id), expiresAt: history.expiresAt,
++      progress: { total, selectedVocabs: total, reviewedVocabs: total - questions.length,
++        remaining: questions.length, completed: !questions.length } },
++  };
++}
++
++export async function recordWriting(history, payload) {
++  const { itemId, revision, seconds, grade, order, direction, shape } = payload;
++  const first = history.remainingIds[0];
++  if (!first || String(first.itemId) !== itemId || revision !== history.revision)
++    fail("Session changed. Reload to continue.", 409);
++  if (!Number.isSafeInteger(seconds) || seconds < 0 || seconds > 604800 ||
++      ![order, direction, shape].every(v => typeof v === "boolean") ||
++      (grade !== "ungraded" && grade !== (!order ? "failed" : direction && shape ? "good" : "improve")))
++    fail("Invalid writing result");
++  const previous = history.results.find(r => r.kanjiId === itemId);
++  const done = grade === "good" || grade === "ungraded";
++  const result = {
++    kanjiId: itemId, grade, order, direction, shape,
++    attempts: (previous?.attempts ?? 0) + Number(grade !== "ungraded"),
++    seconds: (previous?.seconds ?? 0) + seconds,
++    completions: Number(grade === "good"), needsPractice: grade !== "good",
++  };
++  const fields = { results: [...history.results.filter(r => r.kanjiId !== itemId), result] };
++  if (done) {
++    fields.remainingIds = history.remainingIds.slice(1);
++    fields.completedIds = [...history.completedIds, first];
++    if (!fields.remainingIds.length) {
++      fields.status = "completed";
++      fields.sessionKey = String(history._id);
++    }
++  }
++  const saved = await History.updateOne(
++    { _id: history._id, revision, status: "active", expiresAt: { $gt: new Date() } },
++    { $set: fields, $inc: { revision: 1 } }, { runValidators: true });
++  if (!saved.modifiedCount) fail("Session changed. Reload to continue.", 409);
++  return { message: "Writing saved", data: { reviewId: String(history._id),
++    revision: revision + 1, result, completed: done } };
++}

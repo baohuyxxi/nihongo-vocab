@@ -1,7 +1,7 @@
 .kaiwa-range {
   position: relative;
   display: grid;
-  --range-accent: #2563eb;
+  --range-accent: var(--color-accent);
 }
 
 .kaiwa-range-track {

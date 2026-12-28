@@ -1,6 +1,7 @@
-﻿const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
+import { writingTolerance as tolerance } from "./writingTolerance.js"
+const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
 const delta = (p, q) => ({ x: q.x - p.x, y: q.y - p.y })
-const steps = 24
+const { steps } = tolerance
 
 // Equal arc-length intervals remove the dependence on pointer sampling rate.
 function resample(line) {
@@ -44,82 +45,231 @@ function normalize(lines) {
     ),
   )
 }
-
+function cosine(a, b) {
+  const u = delta(a[0], a[steps]),
+    v = delta(b[0], b[steps])
+  return (u.x * v.x + u.y * v.y) / (Math.hypot(u.x, u.y) * Math.hypot(v.x, v.y) || 1)
+}
 function compare(actual, reference) {
   const a = actual.points,
     b = reference.points
   let forward = 0,
-    reverse = 0,
-    bend = 0
+    reverse = 0
   for (let i = 0; i <= steps; i++) {
     forward += distance(a[i], b[i])
     reverse += distance(a[i], b[steps - i])
-    // Compare the interior against the chord, independently of endpoint displacement.
-    const offset = (points) => {
-      const u = delta(points[0], points[i]),
-        v = delta(points[0], points[steps])
-      return { x: u.x - (v.x * i) / steps, y: u.y - (v.y * i) / steps }
-    }
-    bend = Math.max(bend, distance(offset(a), offset(b)))
   }
-  const error = forward / (steps + 1)
+  // Match geometry independently from the direction of travel.
+  const target = reverse < forward ? [...b].reverse() : b
   const cost = Math.min(forward, reverse) / (steps + 1)
-  const start = distance(a[0], b[0]),
-    end = distance(a[steps], b[steps])
-  const u = delta(a[0], a[steps]),
-    v = delta(b[0], b[steps])
-  const direction = forward < reverse && u.x * v.x + u.y * v.y > 0
+  const endpoint = Math.max(distance(a[0], target[0]), distance(a[steps], target[steps]))
+  let bend = 0
+  for (let i = 1; i < steps; i++) {
+    const offset = (p) => ({
+      x: p[i].x - p[0].x - ((p[steps].x - p[0].x) * i) / steps,
+      y: p[i].y - p[0].y - ((p[steps].y - p[0].y) * i) / steps,
+    })
+    bend = Math.max(bend, distance(offset(a), offset(target)))
+  }
   const ratio = actual.length / reference.length
   const shape =
-    ratio > 0.5 &&
-    ratio < 1.65 &&
-    error < 0.115 &&
-    start < 0.16 &&
-    end < 0.16 &&
-    bend < Math.min(0.145, 0.045 + reference.length * 0.2)
-  return { cost, direction, shape }
+    ratio >= tolerance.lengthMin &&
+    ratio <= tolerance.lengthMax &&
+    cost < tolerance.mean &&
+    endpoint < tolerance.endpoint &&
+    bend < Math.min(tolerance.bend, tolerance.shortBend + reference.length * tolerance.curveFactor)
+  const direction = forward < reverse && cosine(a, b) > tolerance.angleCos
+  return { cost, shape, direction, ratio }
+}
+
+function retraced(prev, next) {
+  const t = tolerance.retrace
+  const gap = next.start - prev.end
+  if (!Number.isFinite(gap) || gap < 0 || gap > t.gapMs || prev.best !== next.best) return false
+  for (const stroke of [prev, next]) {
+    const best = stroke.scores[stroke.best]
+    if (
+      best.cost > t.maxReferenceError ||
+      !best.direction ||
+      !best.shape ||
+      stroke.scores.some((s, j) => j !== stroke.best && s.cost < best.cost + t.referenceMargin)
+    )
+      return false
+  }
+  const short = Math.min(prev.length, next.length)
+  if (
+    short < t.lengthRatio * Math.max(prev.length, next.length) ||
+    cosine(prev.points, next.points) < t.cosine
+  )
+    return false
+  const distances = prev.points.map((p, i) => distance(p, next.points[i]))
+  return (
+    Math.max(distances[0], distances[steps]) <= t.endpoint &&
+    distances.filter((d) => d <= t.radius).length >= distances.length * t.overlap &&
+    distances.reduce((sum, d) => sum + d, 0) / distances.length <=
+      Math.min(t.mean, short * t.relativeDistance)
+  )
+}
+
+// Minimum-cost one-to-one assignment. Competing strokes cannot both claim the same reference.
+// A small penalty favors the expected order when two candidates are almost indistinguishable.
+function assign(rows) {
+  const n = rows.length
+  const zeros = () => Array(n + 1).fill(0)
+  const u = zeros(),
+    v = zeros(),
+    owner = zeros(),
+    from = zeros()
+  for (let i = 1; i <= n; i++) {
+    owner[0] = i
+    let j = 0
+    const slack = zeros().fill(Infinity),
+      used = zeros()
+    do {
+      used[j] = true
+      const r = owner[j]
+      let best = Infinity,
+        k = 0
+      for (let c = 1; c <= n; c++)
+        if (!used[c]) {
+          const cost =
+            rows[r - 1].scores[c - 1].cost + (r === c ? 0 : tolerance.orderPenalty) - u[r] - v[c]
+          if (cost < slack[c]) {
+            slack[c] = cost
+            from[c] = j
+          }
+          if (slack[c] < best) {
+            best = slack[c]
+            k = c
+          }
+        }
+      for (let c = 0; c <= n; c++) {
+        if (used[c]) {
+          u[owner[c]] += best
+          v[c] -= best
+        } else slack[c] -= best
+      }
+      j = k
+    } while (owner[j])
+    do {
+      const previous = from[j]
+      owner[j] = owner[previous]
+      j = previous
+    } while (j)
+  }
+  const result = []
+  for (let c = 1; c <= n; c++) result[owner[c] - 1] = c - 1
+  return result
 }
 
 export function checkWriting(lines, reference) {
   if (!reference?.length) throw new Error("Thiếu mẫu KanjiVG.")
-  if (lines.length !== reference.length || lines.some((line) => line.length < 2)) {
-    return {
-      grade: "failed",
-      order: false,
-      direction: false,
-      shape: false,
-      message:
-        lines.length !== reference.length
-          ? "Bạn viết " + lines.length + " nét, mẫu có " + reference.length + " nét."
-          : "Có nét quá ngắn. Hãy viết lại.",
+  const rawCount = lines.length
+  const invalid = lines.some(
+    (line) => line.length < 2 || line.some((p) => !Number.isFinite(p.x) || !Number.isFinite(p.y)),
+  )
+  const failed = {
+    grade: "failed",
+    order: false,
+    direction: false,
+    shape: false,
+    rawCount,
+    effectiveCount: rawCount,
+    retraces: 0,
+  }
+  if (invalid || !rawCount) return { ...failed, message: "Chưa đủ dữ liệu nét. Hãy viết tiếp." }
+  const expected = normalize(reference)
+  const effective = []
+  for (const [index, line] of normalize(lines).entries()) {
+    const scores = expected.map((ref) => compare(line, ref))
+    const best = scores.reduce((j, s, i) => (s.cost < scores[j].cost ? i : j), 0)
+    const row = {
+      ...line,
+      index,
+      scores,
+      best,
+      start: lines[index][0].t,
+      end: lines[index].at(-1).t,
+    }
+    if (effective.length && retraced(effective.at(-1), row)) effective.pop()
+    effective.push(row)
+  }
+  const effectiveCount = effective.length,
+    retraces = rawCount - effectiveCount
+  const counts = { rawCount, effectiveCount, retraces }
+  const note = retraces ? "Đã nhận diện " + retraces + " lượt đồ lại. " : ""
+  const extra = effectiveCount - expected.length
+  // Ignore a small stray mark only when all target strokes can still be matched.
+  if (extra > 0 && extra <= tolerance.extraCount) {
+    const stray = effective.findIndex(
+      (r) => r.length < tolerance.extraLength && r.scores[r.best].cost > tolerance.mean,
+    )
+    if (stray >= 0) effective.splice(stray, 1)
+    else {
+      const shortest = effective.reduce((a, b) => (a.length < b.length ? a : b))
+      if (shortest.length < tolerance.extraLength) effective.splice(effective.indexOf(shortest), 1)
     }
   }
-  const expected = normalize(reference)
-  const matches = normalize(lines).map((line, i) => {
-    const scores = expected.map((ref) => compare(line, ref))
-    const best = scores.reduce((a, b) => (a.cost < b.cost ? a : b))
+  if (effective.length !== expected.length)
     return {
-      ...scores[i],
-      order: scores[i].cost <= best.cost + 0.018,
-      nearest: scores.indexOf(best),
+      ...failed,
+      ...counts,
+      message:
+        note +
+        "Bạn viết " +
+        effectiveCount +
+        " nét, mẫu có " +
+        expected.length +
+        " nét. " +
+        (extra < 0 ? "Hãy bổ sung nét còn thiếu." : "Kiểm tra lại các nét thừa."),
     }
-  })
-  const order = matches.every((m) => m.order)
-  const direction = matches.every((m) => m.direction)
-  const shape = matches.every((m) => m.shape)
-  const grade = !order ? "failed" : direction && shape ? "good" : "improve"
-  const issue = !order ? "order" : !direction ? "direction" : "shape"
-  const index = matches.findIndex((m) => !m[issue])
-  const message = !order
-    ? "Nét " +
-      (index + 1) +
-      " gần với nét " +
-      (matches[index].nearest + 1) +
-      " của mẫu. Kiểm tra thứ tự."
-    : !direction
-      ? "Kiểm tra hướng của nét " + (index + 1) + "."
-      : !shape
-        ? "Kiểm tra vị trí, độ dài và độ cong của nét " + (index + 1) + "."
-        : "Đúng thứ tự, hướng và hình dạng tương đối."
-  return { grade, order, direction, shape, message, index }
+  const ids = assign(effective)
+  const matches = ids.map((id, i) => ({
+    ...effective[i].scores[id],
+    index: effective[i].index,
+    position: i,
+    id,
+    order: i === id,
+    major: expected[id].length >= tolerance.majorLength,
+  }))
+  const mean = matches.reduce((sum, m) => sum + m.cost, 0) / matches.length
+  const order = matches.every((m) => m.order),
+    direction = matches.every((m) => m.direction)
+  const shape = matches.every((m) => m.shape) && mean < tolerance.overallGood && !extra
+  const missing = matches.find(
+    (m) => m.major && (m.cost > tolerance.majorError || m.ratio < tolerance.lengthMin / 2),
+  )
+  const poor = mean > tolerance.structureMean || !!missing
+  const grade = poor ? "failed" : order && direction && shape && !retraces ? "good" : "improve"
+  const issue =
+    missing ??
+    matches.find((m) => !m.order) ??
+    matches.find((m) => !m.direction) ??
+    matches.find((m) => !m.shape)
+  let message = ""
+  if (poor) message = "Cấu trúc khác mẫu khá nhiều. Hãy xem lại vị trí và độ dài các nét."
+  else if (!order)
+    message = "Kiểm tra thứ tự nét " + (issue.position + 1) + " và " + (issue.id + 1) + "."
+  else if (!direction) message = "Chú ý hướng của nét " + (issue.id + 1) + "."
+  else if (issue)
+    message =
+      "Nét " +
+      (issue.id + 1) +
+      (issue.ratio < tolerance.lengthMin
+        ? " hơi ngắn."
+        : issue.ratio > tolerance.lengthMax
+          ? " hơi dài."
+          : " cần chỉnh vị trí hoặc độ cong.")
+  else if (extra) message = "Có một nét thừa nhỏ."
+  else if (!shape) message = "Thử căn lại vị trí các nét theo mẫu."
+  else message = "Hình dáng, hướng và thứ tự nét phù hợp."
+  return {
+    ...counts,
+    grade,
+    order,
+    direction,
+    shape: shape && !poor,
+    message: note + message,
+    index: issue?.index,
+  }
 }

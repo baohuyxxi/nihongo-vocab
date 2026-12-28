@@ -1,3 +1,4 @@
+import { resumeWriting } from "./writingSession"
 import { adaptSession, requireData, validTypingDirections } from "../adapters/yasashiKanji"
 import { getRelatedWords, openKanjiSession } from "./kanjiCurriculum.service"
 import {
@@ -11,9 +12,7 @@ export async function loadYasashiSession({ reviewId, ...request }, navigationKey
   const saved = readSnapshot(key)
   const reload = saved && saved.navigationKey === navigationKey
   if (request.mode === "writing") {
-    const session=latestSession("writing",true)
-    if (!session || session.reviewId!==reviewId) throw new Error("Phiên viết đã hết hạn hoặc được thay thế.")
-    return session
+    return resumeWriting(reviewId, request, signal)
   }
   if (reviewId || reload) {
     const session = latestSession(request.mode, reload)

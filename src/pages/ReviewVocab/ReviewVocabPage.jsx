@@ -46,12 +46,16 @@ function ReviewConfigScreen({ preset }) {
   const [isStarting, setIsStarting] = useState(false)
 
   const book = review.kanjiBook
-  const openBook = resume => {
+  const openBook = async resume => {
     if (!resume && book.request.mode==="writing"){
       try {
-        const reviewId=startWriting(book.request,book.selection.items)
+        setIsStarting(true)
+        const reviewId = await startWriting(book.request)
         navigate("/review-session",{state:{kanjiRequest:{...book.request,reviewId}}})
-      } catch(error){window.alert(error.message)}
+      } catch (error) {
+        setIsStarting(false)
+        window.alert(error.response?.data?.message || error.message)
+      }
       return
     }
     setIsStarting(true)

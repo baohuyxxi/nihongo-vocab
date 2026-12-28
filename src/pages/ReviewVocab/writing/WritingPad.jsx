@@ -31,7 +31,7 @@ export default function WritingPad({
     const samples = event.nativeEvent.getCoalescedEvents?.() || []
     for (const e of [...samples, event]) {
       const clamp = (n) => Math.min(109, Math.max(0, (n * 109) / width))
-      const point = { x: clamp(e.clientX - left), y: clamp(e.clientY - top) }
+      const point = { t: e.timeStamp, x: clamp(e.clientX - left), y: clamp(e.clientY - top) }
       const prev = stroke.points.at(-1)
       if (!prev || Math.hypot(point.x - prev.x, point.y - prev.y) > 0.2) stroke.points.push(point)
     }
