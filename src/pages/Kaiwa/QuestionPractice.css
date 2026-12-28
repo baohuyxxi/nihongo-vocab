@@ -10,11 +10,23 @@
   color: var(--color-accent);
 }
 
-.kaiwa-shadowing-control:disabled { opacity: 0.5; }
-.kaiwa-shadowing-control:enabled:active { transform: scale(0.96); }
-.kaiwa-sample { width: 4.75rem; height: 4.75rem; }
-.kaiwa-compact-control { width: 2.75rem; height: 2.75rem; }
-.kaiwa-shadowing-control[data-active="true"] { border-color: var(--color-accent); }
+.kaiwa-shadowing-control:disabled {
+  opacity: 0.5;
+}
+.kaiwa-shadowing-control:enabled:active {
+  transform: scale(0.96);
+}
+.kaiwa-sample {
+  width: 4.75rem;
+  height: 4.75rem;
+}
+.kaiwa-compact-control {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+.kaiwa-shadowing-control[data-active="true"] {
+  border-color: var(--color-accent);
+}
 
 .kaiwa-wave {
   display: flex;
@@ -33,18 +45,36 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .kaiwa-shadowing-control:enabled:hover { color: var(--color-accent-hover); }
+  .kaiwa-shadowing-control:enabled:hover {
+    color: var(--color-accent-hover);
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .kaiwa-wave[data-active="true"] span { animation: kaiwa-shadowing-wave 760ms ease-in-out infinite alternate; }
-  .kaiwa-mic[data-active="true"] { animation: kaiwa-shadowing-mic 1s ease-in-out infinite alternate; }
+  .kaiwa-wave[data-active="true"] span {
+    animation: kaiwa-shadowing-wave 760ms ease-in-out infinite alternate;
+  }
+  .kaiwa-mic[data-active="true"] {
+    animation: kaiwa-shadowing-mic 1s ease-in-out infinite alternate;
+  }
 }
 
 @keyframes kaiwa-shadowing-wave {
-  to { transform: scaleY(1); }
+  to {
+    transform: scaleY(1);
+  }
 }
 
 @keyframes kaiwa-shadowing-mic {
-  to { box-shadow: 0 0 0 5px var(--color-information-surface); }
+  to {
+    box-shadow: 0 0 0 5px var(--color-information-surface);
+  }
+}
+
+.kaiwa-body [lang="ja"] {
+  font-family: var(--font-japanese), sans-serif;
+  overflow-wrap: anywhere;
+}
+.kaiwa-body button {
+  touch-action: manipulation;
 }

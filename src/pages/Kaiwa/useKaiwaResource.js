@@ -1,24 +1,34 @@
-import { useEffect, useState } from "react";
+import { useState, useEffect } from "react";
 import { kaiwaError } from "../../services/kaiwaApi";
+import { peek, refresh, invalidate } from "../../services/kaiwaCache";
 
-export default function useKaiwaResource(key, load, formatError = kaiwaError) {
+export default function useKaiwaResource(key, load) {
   const [entry, setEntry] = useState(null);
   const [version, setVersion] = useState(0);
-
   useEffect(() => {
     if (!key) return;
-    const controller = new AbortController();
-    load(controller.signal).then(
+    let live = true;
+    refresh(key, load).then(
       (value) => {
-        if (!controller.signal.aborted) setEntry({ key, version, value });
+        if (live) setEntry({ key, version, value });
       },
       (error) => {
-        if (!controller.signal.aborted) setEntry({ key, version, error: formatError(error) });
+        if (live) setEntry({ key, version, error: kaiwaError(error) });
       },
     );
-    return () => controller.abort();
-  }, [key, load, version, formatError]);
-
+    return () => {
+      live = false;
+    };
+  }, [key, load, version]);
   const current = entry?.key === key && entry.version === version ? entry : null;
-  return { ...current, loading: Boolean(key && !current), retry: () => setVersion((value) => value + 1) };
+  const value = current?.value ?? peek(key);
+  return {
+    value,
+    error: current?.error,
+    loading: !!key && !current && value == null,
+    retry: () => {
+      invalidate(key);
+      setVersion((n) => n + 1);
+    },
+  };
 }

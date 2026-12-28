@@ -90,8 +90,12 @@ export default function ReviewOptions({
   }, [mode, kanji]);
 
   useEffect(() => {
-    if (mode === "writing") setMode("flashcard");
-  }, [mode, setMode]);
+    if (!kanji && mode === "writing") setMode("flashcard");
+  }, [kanji, mode, setMode]);
+
+  const modes = kanji
+    ? [...REVIEW_MODES, { key: "writing", label: "🖌️ Luyện viết Kanji" }]
+    : REVIEW_MODES;
 
   // Tự động loại bỏ hướng ôn không hợp lệ
   useEffect(() => {
@@ -184,7 +188,7 @@ export default function ReviewOptions({
         </h2>
 
         <div className="space-y-3">
-          {REVIEW_MODES.map((item) => (
+          {modes.map((item) => (
             <label
               key={item.key}
               className="

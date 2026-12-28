@@ -1,9 +1,10 @@
-﻿import { useEffect, useState, useRef } from "react"
+import FlashcardControls from "../../../components/flashcard/FlashcardControls"
+import { useEffect, useState, useRef } from "react"
 import { useNavigate } from "react-router-dom"
 import { Undo2, Redo2, Eraser, Play, Eye, ListOrdered } from "lucide-react"
 import { loadStrokes } from "../../../utils/kanjiVG"
 import { checkWriting } from "../../../utils/checkWriting"
-import { saveWriting } from "../../../services/writingSession"
+import { saveWriting, moveWriting } from "../../../services/writingSession"
 import WritingPad from "./WritingPad"
 import "./writing.css"
 
@@ -25,7 +26,7 @@ function Clock({ start, previous }) {
   )
 }
 
-function Question({ question: q, submit, next }) {
+function Question({ question: q, submit, saving }) {
   const [sample, setSample] = useState()
   const [reload, setReload] = useState(0)
   const [lines, draw] = useState([])
@@ -34,12 +35,6 @@ function Question({ question: q, submit, next }) {
   const [guide, number] = useState(false)
   const [animation, play] = useState(0)
   const [feedback, report] = useState(null)
-  const [saving, setSaving] = useState(false)
-  const [error, warn] = useState("")
-  const lock = useRef(false)
-  const [start] = useState(Date.now)
-  const since = useRef(start)
-  const done = feedback?.grade === "good" || feedback?.grade === "ungraded"
   const strokes = sample?.strokes
   useEffect(() => {
     let active = true
@@ -59,35 +54,16 @@ function Question({ question: q, submit, next }) {
     stash(future)
     report(null)
     play(0)
-    warn("")
   }
-  async function check() {
-    if (lock.current || done) return
-    const result = strokes
-      ? checkWriting(
-          lines,
-          strokes.map((s) => s.points),
-        )
-      : {
-          grade: "ungraded",
-          order: false,
-          direction: false,
-          shape: false,
-          message: "Thiếu mẫu, chưa đánh giá.",
-        }
-    lock.current = true
-    setSaving(true)
-    warn("")
-    try {
-      await submit(q, result, elapsed(since.current))
-      since.current = Date.now()
-      report(result)
-    } catch (e) {
-      warn(e.message || "Không thể lưu. Hãy thử lại.")
-    } finally {
-      lock.current = false
-      setSaving(false)
-    }
+  function check() {
+    if (saving) return
+    if (!strokes) return
+    const result = checkWriting(
+      lines,
+      strokes.map((s) => s.points),
+    )
+    report(result)
+    void submit("check", result)
   }
   return (
     <div className="grid min-w-0 gap-4 lg:grid-cols-[1.1fr_1fr] lg:items-start">
@@ -119,20 +95,23 @@ function Question({ question: q, submit, next }) {
           <WritingPad
             {...{ lines, model, guide, animation, strokes }}
             highlight={feedback?.index}
-            locked={saving || done}
+            locked={saving}
             add={(line) => change([...lines, line])}
           />
         </div>
       </div>
       <div className="writing-tools space-y-3">
         <div className="flex items-center justify-between text-sm">
-          <span className="font-medium">Đã viết {lines.length} nét</span>
+          <span className="font-medium">
+            Đã viết {lines.length} nét
+            {feedback?.retraces > 0 && <> · Tính {feedback.effectiveCount} nét</>}
+          </span>
           {strokes && (model || guide || feedback) && <span>Mẫu {strokes.length} nét</span>}
         </div>
         <div className="grid grid-cols-3 gap-2">
           <button
             className={tool}
-            disabled={done || saving || !lines.length}
+            disabled={saving || !lines.length}
             onClick={() => change(lines.slice(0, -1), [lines.at(-1), ...redo])}
           >
             <Undo2 size={16} />
@@ -140,17 +119,13 @@ function Question({ question: q, submit, next }) {
           </button>
           <button
             className={tool}
-            disabled={done || saving || !redo.length}
+            disabled={saving || !redo.length}
             onClick={() => change([...lines, redo[0]], redo.slice(1))}
           >
             <Redo2 size={16} />
             Làm lại
           </button>
-          <button
-            className={tool}
-            disabled={done || saving || !lines.length}
-            onClick={() => change([])}
-          >
+          <button className={tool} disabled={saving || !lines.length} onClick={() => change([])}>
             <Eraser size={16} />
             Xóa hết
           </button>
@@ -195,40 +170,29 @@ function Question({ question: q, submit, next }) {
           </p>
         )}
         {sample && !sample.error && !strokes && (
-          <p>
-            KanjiVG chưa có mẫu cho chữ này. Bạn có thể tự luyện và chuyển tiếp, chữ này không tính
-            đạt.
-          </p>
+          <p>KanjiVG chưa có mẫu cho chữ này. Bạn vẫn có thể tự đánh giá.</p>
         )}
-        {error && <p role="alert">{error}</p>}
+
         {feedback && (
           <div role="status" className="theme-panel rounded-xl p-3">
             <strong>{grades[feedback.grade]}</strong> · {feedback.message}
           </div>
         )}
-        {done ? (
-          <button className={action + " w-full"} onClick={next}>
-            Câu tiếp theo →
-          </button>
-        ) : (
-          <div className="flex gap-2">
-            {feedback && (
-              <button className={tool} onClick={() => change([])}>
-                Viết lại
-              </button>
-            )}
-            <button
-              className={action + " flex-1"}
-              disabled={
-                saving || !sample || sample.error || !!(strokes && (!lines.length || feedback))
-              }
-              onClick={check}
-            >
-              {saving ? "Đang lưu…" : sample && !strokes ? "Lưu là chưa chấm" : "Kiểm tra"}
+        <div className="flex gap-2">
+          {feedback && (
+            <button className={tool} onClick={() => change([])}>
+              Viết lại
             </button>
-          </div>
-        )}
-        {(model || done) && (
+          )}
+          <button
+            className={action + " flex-1"}
+            disabled={saving || !strokes || !lines.length || !!feedback}
+            onClick={check}
+          >
+            {saving ? "Đang lưu…" : "Kiểm tra"}
+          </button>
+        </div>
+        {(model || feedback) && (
           <div className="theme-panel rounded-xl p-3">
             <div className="flex items-center gap-3">
               <span lang="ja" className="text-4xl">
@@ -251,7 +215,7 @@ function Question({ question: q, submit, next }) {
           </div>
         )}
         <p className="theme-muted text-xs leading-relaxed">
-          So khớp hình học theo thứ tự, hướng và hình dạng tương đối. Mũi tên chỉ hướng đầu nét.
+          Kiểm tra chỉ để tham khảo. Chọn Đã nhớ để hoàn thành chữ hoặc Chưa nhớ để luyện lại.
         </p>
       </div>
     </div>
@@ -261,51 +225,141 @@ function Question({ question: q, submit, next }) {
 export default function WritingReview({ session }) {
   const navigate = useNavigate()
   const [start] = useState(Date.now)
-  const [index, move] = useState(0)
-  const [current, setCurrent] = useState(session)
-  const previous = session.results.reduce((sum, x) => sum + x.seconds, 0)
-  const totals = current.results
-  const good = totals.filter((x) => x.grade === "good").length
-  const question = session.questions[index]
+  const since = useRef(start)
+  const [current, setCurrent] = useState(() => ({
+    ...session,
+    deck: session.deck ?? session.questions,
+    index: session.index ?? 0,
+  }))
+  const [turn, newTurn] = useState(0)
+  const [saving, setSaving] = useState(false)
+  const [error, warn] = useState("")
+  const lock = useRef(false)
+  const { deck, index, progress, results } = current
+  const question = progress.completed ? null : deck[index]
+  const previous = session.results.reduce((sum, r) => sum + r.seconds, 0)
+  const memory = results.find((r) => r.kanjiId === question?.id)?.memory
+  const retry = results.filter((r) => r.memory === "retry").length
+  function move(to) {
+    if (lock.current || !deck[to]) return
+    try {
+      setCurrent(moveWriting(current, to))
+      since.current = Date.now()
+      warn("")
+    } catch (e) {
+      warn(e.message)
+    }
+  }
+  async function submit(action, assessment) {
+    if (lock.current || !question) return
+    lock.current = true
+    setSaving(true)
+    warn("")
+    try {
+      const next = await saveWriting(current, question, action, assessment, elapsed(since.current))
+      since.current = Date.now()
+      setCurrent(next)
+      if (action !== "check") newTurn((n) => n + 1)
+    } catch (e) {
+      if (e.response?.status === 409) warn("Phiên đã thay đổi. Hãy tải lại để tiếp tục.")
+      else if (e.response?.status === 410) warn("Phiên đã hết hạn. Hãy quay lại chọn bài.")
+      else warn(e.message || "Không thể lưu. Hãy thử lại.")
+    } finally {
+      lock.current = false
+      setSaving(false)
+    }
+  }
+  useEffect(() => {
+    function shortcut(e) {
+      if (
+        !question ||
+        e.repeat ||
+        e.defaultPrevented ||
+        e.ctrlKey ||
+        e.altKey ||
+        e.metaKey ||
+        e.shiftKey ||
+        e.target.isContentEditable ||
+        e.target.closest?.("input,button,textarea,select,a,summary,[role=button],[role=slider]") ||
+        document.querySelector("dialog[open]")
+      )
+        return
+      if (e.key === "1" || e.key === "2") {
+        e.preventDefault()
+        void submit(e.key === "1" ? "retry" : "known")
+      }
+    }
+    document.addEventListener("keydown", shortcut)
+    return () => document.removeEventListener("keydown", shortcut)
+  })
   return (
     <section className="space-y-4 py-2">
       <div className="theme-panel rounded-xl p-3">
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
           <h1 className="font-semibold">Luyện viết Kanji</h1>
           <span>
-            {current.progress.reviewedVocabs}/{current.progress.total} đã xử lý · {good} tốt
+            Đã hoàn thành {progress.reviewedVocabs}/{progress.total} · Chưa nhớ {retry}
           </span>
           {question ? (
             <Clock start={start} previous={previous} />
           ) : (
-            <span>{totals.reduce((s, x) => s + x.seconds, 0)} giây</span>
+            <span>{results.reduce((s, r) => s + r.seconds, 0)} giây</span>
           )}
         </div>
         <progress
           aria-label="Tiến độ"
           className="mt-2 block h-2 w-full accent-blue-600"
-          value={current.progress.reviewedVocabs}
-          max={current.progress.total}
+          value={progress.reviewedVocabs}
+          max={progress.total}
         />
       </div>
+      {error && <p role="alert">{error}</p>}
       {question ? (
-        <Question
-          key={question.id}
-          question={question}
-          submit={async (q, result, time) =>
-            setCurrent(await saveWriting(current, q, result, time))
-          }
-          next={() => move((i) => i + 1)}
-        />
+        <fieldset disabled={saving} className="min-w-0 space-y-4">
+          <nav className="theme-panel mx-auto flex max-w-md items-center justify-between gap-2 rounded-full p-2 text-sm">
+            <button
+              className={tool + " min-h-11 rounded-full px-3 disabled:opacity-40"}
+              aria-label="Kanji trước"
+              disabled={index === 0}
+              onClick={() => move(index - 1)}
+            >
+              ← Trước
+            </button>
+            <span aria-live="polite" className="text-center font-semibold">
+              {index + 1} / {deck.length}
+              {memory && (
+                <span className="block text-xs">{memory === "known" ? "Đã nhớ" : "Chưa nhớ"}</span>
+              )}
+            </span>
+            <button
+              className={tool + " min-h-11 rounded-full px-3 disabled:opacity-40"}
+              aria-label="Kanji tiếp theo"
+              disabled={index === deck.length - 1}
+              onClick={() => move(index + 1)}
+            >
+              Tiếp theo →
+            </button>
+          </nav>
+          <Question
+            key={question.id + ":" + turn}
+            question={question}
+            saving={saving}
+            submit={submit}
+          />
+          <div className="mx-auto flex justify-center pb-2">
+            <FlashcardControls onKnown={() => submit("known")} onUnknown={() => submit("retry")} />
+          </div>
+        </fieldset>
       ) : (
-        <div className="text-center">
+        <div className="space-y-3 text-center">
           <h2 className="text-xl font-semibold">Đã kết thúc phiên</h2>
           <p>
-            {good} chữ đạt · {totals.length - good} chữ chưa chấm ·{" "}
-            {totals.reduce((s, r) => s + r.attempts, 0)} lượt viết
+            {results.filter((r) => r.memory === "known").length} chữ đã nhớ ·{" "}
+            {results.filter((r) => r.grade === "good").length} chữ viết tốt ·{" "}
+            {results.reduce((s, r) => s + r.attempts, 0)} lượt kiểm tra
           </p>
           <button
-            className="mt-4 rounded-lg bg-blue-600 px-5 py-3 text-white"
+            className={action + " rounded-lg px-5 py-3"}
             onClick={() => navigate("/vocabulary")}
           >
             Về cấu hình ôn tập

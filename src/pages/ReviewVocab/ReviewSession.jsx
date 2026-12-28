@@ -212,7 +212,7 @@ export default function ReviewSession() {
 
           {" • "}
 
-          {mode==="writing" ? "Lưu trên thiết bị" : "🔁 "+(reviewConfig.directions || []).join(", ")}
+          {mode==="writing" ? (session.remote ? "Lưu trên máy chủ" : "Lưu trên thiết bị") : "🔁 "+(reviewConfig.directions || []).join(", ")}
         </div>
       </div>
 

@@ -1,3 +1,4 @@
+import { clearKaiwaCache } from "../../services/kaiwaCache"
 import { clearGrammarCache } from "../../services/grammarV2.service"
 import { useRef } from "react"
 import { CalendarDays, Info, Trash2 } from "lucide-react"
@@ -12,6 +13,7 @@ const date = buildTime.toLocaleDateString("en-GB", { timeZone })
 async function clearCache(event) {
     const dialog = event.currentTarget.closest('dialog')
     try {
+        clearKaiwaCache()
         await clearGrammarCache()
     } catch {
         window.alert("Trình duyệt đang chặn truy cập bộ nhớ cục bộ.")
@@ -51,7 +53,7 @@ export default function SettingsFooter() {
             >
                 <h2 id="clear-cache-title" className="text-lg font-bold">Xóa bộ nhớ đệm?</h2>
                 <p id="clear-cache-description" className="theme-muted mt-3 text-sm leading-6">
-                    Chỉ xóa bộ nhớ đệm Ngữ pháp V2. Các mẫu đã lưu, lịch sử, tiến độ học và cài đặt cá nhân vẫn được giữ lại.
+                    Chỉ xóa bộ nhớ đệm Ngữ pháp V2 và Kaiwa. Các mẫu đã lưu, lịch sử, tiến độ học và cài đặt cá nhân vẫn được giữ lại.
                 </p>
                 <div className="mt-5 flex flex-wrap justify-end gap-3 text-sm font-semibold">
                     <button type="button" className="theme-selector-option rounded-lg px-4 py-2.5" onClick={() => dialog.current.close()}>
